@@ -13,6 +13,7 @@ public sealed class PlayerCombat : MonoBehaviour
     [SerializeField] private GameObject spinVfx;
     [SerializeField] private GameObject skillVfx;
     [SerializeField] private GameObject ultimateVfx;
+    [SerializeField, Min(0.01f)] private float effectScale = 1.5f;
     [SerializeField, Min(0f)] private float skillShake = 0.1f;
     [SerializeField, Min(0.01f)] private float attackInterval = 0.35f;
     [SerializeField, Min(0.01f)] private float attackRange = 2.4f;
@@ -60,6 +61,7 @@ public sealed class PlayerCombat : MonoBehaviour
     private bool frenzied;
 
     internal CommandController Commands => commands;
+    internal float EffectScale => effectScale;
 
     private void Awake()
     {
@@ -159,7 +161,7 @@ public sealed class PlayerCombat : MonoBehaviour
         spinEndsAt = now + spinDuration;
         nextSpin = now + spinCooldown * CooldownMultiplier;
         nextSpinHit = now;
-        activeSpinVfx = CombatVfx.Play(spinVfx, Feet(), transform.rotation, transform, continuous: true);
+        activeSpinVfx = CombatVfx.Play(spinVfx, Feet(), transform.rotation, transform, continuous: true, scale: effectScale);
         CombatPresentation.Play(CombatPresentation.Cue.Spin, transform.position);
         UpdateSpin(now);
     }
@@ -203,7 +205,7 @@ public sealed class PlayerCombat : MonoBehaviour
     {
         Projectile.Spawn(health, transform.position, direction, projectileMaterial,
             skillDamage, bladeSpeed, bladeRange,
-            visual: skillVfx, width: bladeWidth, pierce: true, bladeCore: bladeCore, visualPitch: 90f);
+            visual: skillVfx, width: bladeWidth, pierce: true, bladeCore: bladeCore, visualPitch: 90f, visualScale: effectScale);
     }
 
     private void StartFrenzy(float now)
@@ -213,7 +215,7 @@ public sealed class PlayerCombat : MonoBehaviour
         nextUltimate = now + ultimateCooldown * CooldownMultiplier;
         nextAttack = Mathf.Min(nextAttack, now + attackInterval / health.AttackFrequency / frenzyAttackSpeed);
         player.SetFrenzyTint(true);
-        activeFrenzyVfx = CombatVfx.Play(ultimateVfx, transform.position, transform.rotation, transform, continuous: true);
+        activeFrenzyVfx = CombatVfx.Play(ultimateVfx, transform.position, transform.rotation, transform, continuous: true, scale: effectScale);
         CombatPresentation.Play(CombatPresentation.Cue.Frenzy, transform.position, 0.6f);
     }
 

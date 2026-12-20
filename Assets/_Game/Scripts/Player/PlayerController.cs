@@ -38,6 +38,9 @@ public sealed class PlayerController : MonoBehaviour
     private MaterialPropertyBlock[] originalBodyColors;
 
     public Vector3 MoveDirection { get; private set; }
+    [SerializeField, Min(1f)] private float maxHealthScale = 1.5f;
+
+    internal float MaxHealthScale => maxHealthScale;
     public float MaxHealth => health.MaxHealth;
     public float CurrentHealth => health.CurrentHealth;
     internal Camera GameplayCamera => gameplayCamera;

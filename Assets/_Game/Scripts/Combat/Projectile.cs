@@ -21,7 +21,7 @@ public sealed class Projectile : MonoBehaviour
         float damage, float speed, float range, bool canDamagePrison = false, bool bone = false,
         GameObject visual = null, float width = 0f, bool pierce = false,
         GameObject flightModel = null, bool followFlightVisual = false, bool keepVfxAfterFlight = true,
-        Material bladeCore = null, float visualPitch = 0f, float impactRadius = 0f)
+        Material bladeCore = null, float visualPitch = 0f, float impactRadius = 0f, float visualScale = 1f)
     {
         GameObject shot = new(bone ? "Bone Projectile" : "Projectile");
         shot.transform.SetPositionAndRotation(origin, Quaternion.LookRotation(direction));
@@ -34,14 +34,14 @@ public sealed class Projectile : MonoBehaviour
             if (visual != null)
                 projectile.flightVfx = CombatVfx.Play(visual, origin,
                     shot.transform.rotation * Quaternion.AngleAxis(visualPitch, Vector3.right), shot.transform,
-                    localParticles: followFlightVisual || visualPitch != 0f);
+                    localParticles: followFlightVisual || visualPitch != 0f, scale: visualScale);
             if (flightModel != null)
                 AddFlightModel(shot.transform, flightModel);
             else if (bladeCore != null)
-                AddBladeCore(shot, bladeCore, width);
+                AddBladeCore(shot, bladeCore, width, visualScale);
             else if (visual == null || followFlightVisual)
                 CreateVisualPiece(shot.transform, Vector3.zero, pierce ? new Vector3(1.1f, 0.15f, 0.3f)
-                    : Vector3.one * 0.2f, material);
+                    : Vector3.one * (0.2f * visualScale), material);
         }
 
         projectile.source = owner;
@@ -59,7 +59,7 @@ public sealed class Projectile : MonoBehaviour
         return projectile.flightVfx;
     }
 
-    private static void AddBladeCore(GameObject shot, Material material, float radius)
+    private static void AddBladeCore(GameObject shot, Material material, float radius, float scale)
     {
         var line = shot.AddComponent<LineRenderer>();
         line.sharedMaterial = material;
@@ -69,12 +69,13 @@ public sealed class Projectile : MonoBehaviour
         line.receiveShadows = false;
         line.widthCurve = new AnimationCurve(new Keyframe(0f, 0.02f), new Keyframe(0.5f, 0.2f),
             new Keyframe(1f, 0.02f));
+        line.widthMultiplier = scale;
         line.positionCount = 11;
         for (int i = 0; i < line.positionCount; i++)
         {
             float side = i * 0.2f - 1f;
             float arc = 1f - side * side;
-            line.SetPosition(i, new Vector3(side * Mathf.Max(0.65f, radius), 0.08f + side * 0.2f, arc * 0.34f));
+            line.SetPosition(i, new Vector3(side * Mathf.Max(0.65f, radius), 0.08f + side * 0.2f, arc * 0.34f) * scale);
         }
     }
 

@@ -35,6 +35,8 @@ public sealed class Health : MonoBehaviour
 
     private void Awake()
     {
+        if (TryGetComponent(out PlayerController player))
+            maxHealth *= player.MaxHealthScale;
         CurrentHealth = MaxHealth;
     }
 

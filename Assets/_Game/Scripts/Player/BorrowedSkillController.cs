@@ -34,6 +34,7 @@ public sealed class BorrowedSkillController : MonoBehaviour
 
     public AllyController Source { get; private set; }
     private float BorrowedRadius => areaRadius * borrowedScale;
+    private float BorrowedVfxScale => borrowedScale * combat.EffectScale;
 
     private void Awake()
     {
@@ -98,7 +99,7 @@ public sealed class BorrowedSkillController : MonoBehaviour
             case AllyDefinition.Role.Sword:
                 combat.AttackArea(transform.position, BorrowedRadius, swordDamage * damageMultiplier);
                 AreaIndicator.Show(PlayerGround(), BorrowedRadius, 0.25f, effectMaterial, color, 0.25f);
-                CombatVfx.Play(Source.SkillVfx, PlayerGround(), transform.rotation, scale: borrowedScale);
+                CombatVfx.Play(Source.SkillVfx, PlayerGround(), transform.rotation, scale: BorrowedVfxScale);
                 cooldown = swordCooldown;
                 return true;
             case AllyDefinition.Role.Archer:
@@ -106,7 +107,7 @@ public sealed class BorrowedSkillController : MonoBehaviour
                     return false;
 
                 StartCoroutine(ArrowRain(arrows, color, arrowDamage * damageMultiplier));
-                CombatVfx.Play(Source.SkillVfx, arrows, transform.rotation, scale: borrowedScale);
+                CombatVfx.Play(Source.SkillVfx, arrows, transform.rotation, scale: BorrowedVfxScale);
                 cooldown = archerCooldown;
                 return true;
             case AllyDefinition.Role.Mage:
@@ -118,8 +119,8 @@ public sealed class BorrowedSkillController : MonoBehaviour
                 return true;
             case AllyDefinition.Role.Guardian:
                 playerHealth.GrantInvulnerability(shieldDuration);
-                AreaIndicator.Show(PlayerGround(), 0.85f * borrowedScale, shieldDuration, effectMaterial, color, 0.24f, transform);
-                CombatVfx.Play(Source.SkillVfx, PlayerGround(), transform.rotation, transform, scale: borrowedScale);
+                AreaIndicator.Show(PlayerGround(), 0.85f * BorrowedVfxScale, shieldDuration, effectMaterial, color, 0.24f, transform);
+                CombatVfx.Play(Source.SkillVfx, PlayerGround(), transform.rotation, transform, scale: BorrowedVfxScale);
                 cooldown = guardianCooldown;
                 return true;
             default:
@@ -184,7 +185,7 @@ public sealed class BorrowedSkillController : MonoBehaviour
         AreaIndicator.Show(target, BorrowedRadius, meteorWindup, effectMaterial, color);
         yield return new WaitForSeconds(meteorWindup);
         combat.AttackArea(target, BorrowedRadius, damage);
-        CombatVfx.Play(vfx, target, transform.rotation, scale: borrowedScale);
+        CombatVfx.Play(vfx, target, transform.rotation, scale: BorrowedVfxScale);
         AreaIndicator.Show(target, BorrowedRadius, 0.25f, effectMaterial, color, 0.35f);
         if (gameplayCamera != null && gameplayCamera.TryGetComponent(out CameraFollow follow))
             follow.Shake(meteorShake, 0.22f);
