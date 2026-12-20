@@ -193,7 +193,7 @@ public sealed class CommandController : MonoBehaviour
         string status = Time.time < feedbackUntil && feedback != null ? $"    {feedback}" : "";
         AllyController target = party.CommandTarget;
         string recipient = target != null ? $"{target.RescueNumber} {target.DisplayName}" : "Squad";
-        GUI.Label(new Rect(16f, 64f, 560f, 24f), $"F {recipient} · {cooldownText}{status}    1–4 Ally    0 Squad");
+        GUI.Label(new Rect(16f, 64f, 560f, 24f), $"F {recipient} · {cooldownText}{status}    1–{PartyManager.Capacity} Ally    0 Squad");
 
         if (marker != null && marker.enabled)
         {

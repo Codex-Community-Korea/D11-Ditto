@@ -3,8 +3,8 @@ using UnityEngine;
 public sealed class CameraFollow : MonoBehaviour
 {
     [SerializeField] private Transform target;
-    [SerializeField] private Vector3 offset = new Vector3(0f, 16f, -12f);
-    [SerializeField] private Vector3 rotation = new Vector3(53.13f, 0f, 0f);
+    [SerializeField] private Vector3 offset = new Vector3(0f, 12f, -15.36f);
+    [SerializeField] private Vector3 rotation = new Vector3(38f, 0f, 0f);
     [SerializeField, Min(0.01f)] private float smoothTime = 0.15f;
 
     private Vector3 velocity;

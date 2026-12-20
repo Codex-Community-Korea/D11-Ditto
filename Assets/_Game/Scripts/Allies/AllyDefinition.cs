@@ -8,6 +8,9 @@ public sealed class AllyDefinition
 
     public string displayName = "Sword";
     public Role role;
+    public GameObject visualPrefab;
+    public GameObject rightHand;
+    public GameObject leftHand;
     public Color color = new(0.3f, 0.85f, 1f);
     [Min(1f)] public float maxHealth = 120f;
     [Min(0f)] public float moveSpeed = 5.5f;

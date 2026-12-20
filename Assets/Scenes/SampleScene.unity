@@ -206,8 +206,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.4472136, y: 0, z: 0, w: 0.8944272}
-  m_LocalPosition: {x: 0, y: 17, z: -12}
+  m_LocalRotation: {x: 0.3255682, y: 0, z: 0, w: 0.9455186}
+  m_LocalPosition: {x: 0, y: 13, z: -20.36}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -517,6 +517,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   gameplayCamera: {fileID: 330585545}
   inputActions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  visualPrefab: {fileID: 919132149155446097, guid: 56b4a0ca8daa0154387f58eb3154ab99, type: 3}
+  rightHand: {fileID: 919132149155446097, guid: d3e6ee3bb8f07764cad1ef9273c20761, type: 3}
+  idleClip: {fileID: 7400000, guid: cb6875923afe3684d83ad12bed831fce, type: 2}
+  runClip: {fileID: 7400000, guid: 3030e88aa7d247b4797c1d0b1c742a26, type: 2}
   groundLayers:
     serializedVersion: 2
     m_Bits: 256
@@ -539,7 +543,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1111
 Transform:
   m_ObjectHideFlags: 0
@@ -924,8 +928,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   target: {fileID: 1101}
-  offset: {x: 0, y: 16, z: -12}
-  rotation: {x: 53.13, y: 0, z: 0}
+  offset: {x: 0, y: 12, z: -15.36}
+  rotation: {x: 38, y: 0, z: 0}
   smoothTime: 0.15
 --- !u!114 &1106
 MonoBehaviour:
@@ -1303,6 +1307,10 @@ MonoBehaviour:
   playerHealth: {fileID: 1106}
   gameplayCamera: {fileID: 330585545}
   allyMaterial: {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  mediumIdleClip: {fileID: 7400000, guid: cb6875923afe3684d83ad12bed831fce, type: 2}
+  mediumRunClip: {fileID: 7400000, guid: 3030e88aa7d247b4797c1d0b1c742a26, type: 2}
+  largeIdleClip: {fileID: 7400000, guid: a4543ff25c937674d891e60e3a8c2123, type: 2}
+  largeRunClip: {fileID: 7400000, guid: dce562c25d5792349a8702307d4ea9e3, type: 2}
   formationRadius: 2.5
   leashRadius: 7
   rescueRadius: 2
@@ -1322,7 +1330,7 @@ GameObject:
   - component: {fileID: 1305}
   - component: {fileID: 1306}
   m_Layer: 0
-  m_Name: Sword Prison
+  m_Name: Barbarian_Large Prison
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1404,7 +1412,9 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   party: {fileID: 1108}
   ally:
-    displayName: Sword
+    displayName: Barbarian_Large
+    visualPrefab: {fileID: 919132149155446097, guid: 6c74da68d933635479c15f613f05e064, type: 3}
+    rightHand: {fileID: 919132149155446097, guid: e1e7ce17e1c9eba439a467cc7546abcc, type: 3}
     role: 0
     color: {r: 0.25, g: 0.85, b: 1, a: 1}
     maxHealth: 120
@@ -1428,7 +1438,7 @@ GameObject:
   - component: {fileID: 1315}
   - component: {fileID: 1316}
   m_Layer: 0
-  m_Name: Archer Prison
+  m_Name: Ranger Prison
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1510,7 +1520,9 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   party: {fileID: 1108}
   ally:
-    displayName: Archer
+    displayName: Ranger
+    visualPrefab: {fileID: 919132149155446097, guid: 93dcf3e1d678002459f1bc4d482228d5, type: 3}
+    leftHand: {fileID: 919132149155446097, guid: 510a70b6f0153c24a9cca4be3d9b5c8d, type: 3}
     role: 1
     color: {r: 0.4, g: 1, b: 0.63, a: 1}
     maxHealth: 80
@@ -1617,6 +1629,8 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Mage
+    visualPrefab: {fileID: 919132149155446097, guid: 3dcb7923871a02e4288f8c602d3ab3f3, type: 3}
+    rightHand: {fileID: 919132149155446097, guid: 513bc70d3ef780943a201812e5d0aa8a, type: 3}
     role: 2
     color: {r: 0.8, g: 0.48, b: 1, a: 1}
     maxHealth: 75
@@ -1640,7 +1654,7 @@ GameObject:
   - component: {fileID: 1335}
   - component: {fileID: 1336}
   m_Layer: 0
-  m_Name: Guardian Prison
+  m_Name: Knight Prison
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1722,7 +1736,10 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   party: {fileID: 1108}
   ally:
-    displayName: Guardian
+    displayName: Knight
+    visualPrefab: {fileID: 919132149155446097, guid: 3b727a3386c29f948bf89db4481e7615, type: 3}
+    leftHand: {fileID: 919132149155446097, guid: b2288bf90ea962f43a92815407511622, type: 3}
+    rightHand: {fileID: 919132149155446097, guid: c85b70d5b9e5dda4d91f7d8ad5b574db, type: 3}
     role: 3
     color: {r: 1, g: 0.8, b: 0.3, a: 1}
     maxHealth: 180
@@ -1856,6 +1873,10 @@ MonoBehaviour:
   - {fileID: 1315}
   - {fileID: 1325}
   - {fileID: 1335}
+  - {fileID: 1345}
+  - {fileID: 1355}
+  - {fileID: 1365}
+  - {fileID: 1375}
   roomMaterial: {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
   groundLayers:
     serializedVersion: 2
@@ -1863,12 +1884,444 @@ MonoBehaviour:
   bossMaxHealth: 650
   rooms:
   - {melee: 2, ranged: 0, elite: 0, prison: 1, augment: 0, boss: 0}
-  - {melee: 5, ranged: 0, elite: 0, prison: 0, augment: 1, boss: 0}
-  - {melee: 4, ranged: 3, elite: 0, prison: 1, augment: 1, boss: 0}
-  - {melee: 8, ranged: 3, elite: 0, prison: 0, augment: 1, boss: 0}
-  - {melee: 4, ranged: 0, elite: 1, prison: 1, augment: 1, boss: 0}
+  - {melee: 5, ranged: 0, elite: 0, prison: 1, augment: 1, boss: 0}
+  - {melee: 4, ranged: 3, elite: 0, prison: 1, extraPrisons: 1, augment: 1, boss: 0}
+  - {melee: 8, ranged: 3, elite: 0, prison: 1, augment: 1, boss: 0}
+  - {melee: 4, ranged: 0, elite: 1, prison: 1, extraPrisons: 1, augment: 1, boss: 0}
   - {melee: 0, ranged: 0, elite: 0, prison: 1, augment: 1, boss: 0}
   - {melee: 0, ranged: 0, elite: 0, prison: 0, augment: 0, boss: 1}
+--- !u!1 &1340
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1341}
+  - component: {fileID: 1342}
+  - component: {fileID: 1343}
+  - component: {fileID: 1344}
+  - component: {fileID: 1345}
+  - component: {fileID: 1346}
+  m_Layer: 0
+  m_Name: Rogue Prison
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &1341
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1340}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -3, y: 1, z: 2}
+  m_LocalScale: {x: 1.2, y: 2, z: 1.2}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &1342
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1340}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!23 &1343
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1340}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_RenderingLayerMask: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+--- !u!65 &1344
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1340}
+  m_IsTrigger: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1345
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1340}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5497921b3db490ab421b32c159528ee, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  team: 2
+  maxHealth: 60
+--- !u!114 &1346
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1340}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a62f72144dfb42f7b3305f54631a12c8, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  party: {fileID: 1108}
+  ally:
+    displayName: Rogue
+    visualPrefab: {fileID: 919132149155446097, guid: 3b8f5787a40dcce478ccdb12dd03cb94, type: 3}
+    rightHand: {fileID: 919132149155446097, guid: 8fd15d63933e32d4ba35255c389be30b, type: 3}
+    role: 0
+    color: {r: 0.25, g: 0.85, b: 1, a: 1}
+    maxHealth: 120
+    moveSpeed: 5.5
+    damage: 15
+    attackInterval: 0.75
+    attackRange: 2
+    ranged: 0
+--- !u!1 &1350
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1351}
+  - component: {fileID: 1352}
+  - component: {fileID: 1353}
+  - component: {fileID: 1354}
+  - component: {fileID: 1355}
+  - component: {fileID: 1356}
+  m_Layer: 0
+  m_Name: Rogue_Hooded Prison
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &1351
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1350}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -5, y: 1, z: -3}
+  m_LocalScale: {x: 1.2, y: 2, z: 1.2}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &1352
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1350}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!23 &1353
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1350}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_RenderingLayerMask: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+--- !u!65 &1354
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1350}
+  m_IsTrigger: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1355
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1350}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5497921b3db490ab421b32c159528ee, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  team: 2
+  maxHealth: 60
+--- !u!114 &1356
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1350}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a62f72144dfb42f7b3305f54631a12c8, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  party: {fileID: 1108}
+  ally:
+    displayName: Rogue_Hooded
+    visualPrefab: {fileID: 919132149155446097, guid: 33d96bc0fbb547a40b435e4c6da868c3, type: 3}
+    rightHand: {fileID: 919132149155446097, guid: 5eeb7e2139a58434db5d65ee7437739a, type: 3}
+    role: 1
+    color: {r: 0.4, g: 1, b: 0.63, a: 1}
+    maxHealth: 80
+    moveSpeed: 5.5
+    damage: 12
+    attackInterval: 0.6
+    attackRange: 10
+    ranged: 1
+--- !u!1 &1360
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1361}
+  - component: {fileID: 1362}
+  - component: {fileID: 1363}
+  - component: {fileID: 1364}
+  - component: {fileID: 1365}
+  - component: {fileID: 1366}
+  m_Layer: 0
+  m_Name: Druid Prison
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &1361
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1360}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 3, y: 1, z: -3}
+  m_LocalScale: {x: 1.2, y: 2, z: 1.2}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &1362
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1360}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!23 &1363
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1360}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_RenderingLayerMask: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+--- !u!65 &1364
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1360}
+  m_IsTrigger: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1365
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1360}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5497921b3db490ab421b32c159528ee, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  team: 2
+  maxHealth: 60
+--- !u!114 &1366
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1360}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a62f72144dfb42f7b3305f54631a12c8, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  party: {fileID: 1108}
+  ally:
+    displayName: Druid
+    visualPrefab: {fileID: 919132149155446097, guid: 95bff2ae58cd81f4a8c72e949ec3ef60, type: 3}
+    rightHand: {fileID: 919132149155446097, guid: ba8a51aaf645ead45a1d3543f7fffd00, type: 3}
+    role: 2
+    color: {r: 0.8, g: 0.48, b: 1, a: 1}
+    maxHealth: 75
+    moveSpeed: 5.5
+    damage: 20
+    attackInterval: 1.2
+    attackRange: 9
+    ranged: 1
+--- !u!1 &1370
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1371}
+  - component: {fileID: 1372}
+  - component: {fileID: 1373}
+  - component: {fileID: 1374}
+  - component: {fileID: 1375}
+  - component: {fileID: 1376}
+  m_Layer: 0
+  m_Name: Engineer Prison
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &1371
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1370}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 5, y: 1, z: 1}
+  m_LocalScale: {x: 1.2, y: 2, z: 1.2}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &1372
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1370}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!23 &1373
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1370}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_RenderingLayerMask: 1
+  m_Materials:
+  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+--- !u!65 &1374
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1370}
+  m_IsTrigger: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1375
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1370}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5497921b3db490ab421b32c159528ee, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  team: 2
+  maxHealth: 60
+--- !u!114 &1376
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1370}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a62f72144dfb42f7b3305f54631a12c8, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  party: {fileID: 1108}
+  ally:
+    displayName: Engineer
+    visualPrefab: {fileID: 919132149155446097, guid: 6836de3d369291043832cd011ae12520, type: 3}
+    rightHand: {fileID: 919132149155446097, guid: 2734cc8646d803147828c92943cb0905, type: 3}
+    role: 3
+    color: {r: 1, g: 0.8, b: 0.3, a: 1}
+    maxHealth: 180
+    moveSpeed: 5.5
+    damage: 10
+    attackInterval: 0.9
+    attackRange: 2
+    ranged: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -1889,4 +2342,8 @@ SceneRoots:
   - {fileID: 1311}
   - {fileID: 1321}
   - {fileID: 1331}
+  - {fileID: 1341}
+  - {fileID: 1351}
+  - {fileID: 1361}
+  - {fileID: 1371}
   - {fileID: 2001}

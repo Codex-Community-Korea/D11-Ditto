@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 [DefaultExecutionOrder(-6)]
 public sealed class PartyManager : MonoBehaviour
 {
-    private const int Capacity = 4;
+    public const int Capacity = 8;
     private const float CardWidth = 130f;
     private const float CardHeight = 66f;
     private const float CardGap = 8f;
@@ -13,6 +13,10 @@ public sealed class PartyManager : MonoBehaviour
     [SerializeField] private Health playerHealth;
     [SerializeField] private Camera gameplayCamera;
     [SerializeField] private Material allyMaterial;
+    [SerializeField] private AnimationClip mediumIdleClip;
+    [SerializeField] private AnimationClip mediumRunClip;
+    [SerializeField] private AnimationClip largeIdleClip;
+    [SerializeField] private AnimationClip largeRunClip;
     [SerializeField, Min(0f)] private float formationRadius = 2.5f;
     [SerializeField, Min(0f)] private float leashRadius = 7f;
     [SerializeField, Min(0f)] private float rescueRadius = 2f;
@@ -52,6 +56,16 @@ public sealed class PartyManager : MonoBehaviour
         Destroy(meshCollider);
         if (allyMaterial != null)
             member.GetComponent<Renderer>().sharedMaterial = allyMaterial;
+        if (definition.visualPrefab != null)
+        {
+            GameObject visual = Instantiate(definition.visualPrefab, member.transform, false);
+            visual.transform.SetLocalPositionAndRotation(Vector3.down, Quaternion.identity);
+            CharacterEquipment.Attach(visual, definition.rightHand, definition.leftHand);
+            bool usesLargeRig = definition.visualPrefab.name == "Barbarian_Large";
+            CharacterLocomotion.Attach(visual, usesLargeRig ? largeIdleClip : mediumIdleClip,
+                usesLargeRig ? largeRunClip : mediumRunClip);
+            member.GetComponent<Renderer>().enabled = false;
+        }
 
         AllyController ally = member.AddComponent<AllyController>();
         ally.Initialize(this, definition, members.Count, allyMaterial);
@@ -102,7 +116,7 @@ public sealed class PartyManager : MonoBehaviour
         for (int index = 0; index < members.Count; index++)
         {
             AllyController member = members[index];
-            Vector3 offset = new(index % 2 == 0 ? -1.25f : 1.25f, 0f, index < 2 ? 0.45f : 1.65f);
+            Vector3 offset = new(index % 2 == 0 ? -1.25f : 1.25f, 0f, 0.45f + index / 2 * 1.2f);
             member.Motor.enabled = false;
             member.transform.position = position + offset;
             member.Motor.enabled = member.Health.IsAlive;
@@ -153,6 +167,14 @@ public sealed class PartyManager : MonoBehaviour
                 SelectCommandTarget(2);
             if (keyboard.digit4Key.wasPressedThisFrame || keyboard.numpad4Key.wasPressedThisFrame)
                 SelectCommandTarget(3);
+            if (keyboard.digit5Key.wasPressedThisFrame || keyboard.numpad5Key.wasPressedThisFrame)
+                SelectCommandTarget(4);
+            if (keyboard.digit6Key.wasPressedThisFrame || keyboard.numpad6Key.wasPressedThisFrame)
+                SelectCommandTarget(5);
+            if (keyboard.digit7Key.wasPressedThisFrame || keyboard.numpad7Key.wasPressedThisFrame)
+                SelectCommandTarget(6);
+            if (keyboard.digit8Key.wasPressedThisFrame || keyboard.numpad8Key.wasPressedThisFrame)
+                SelectCommandTarget(7);
         }
 
         Mouse mouse = Mouse.current;

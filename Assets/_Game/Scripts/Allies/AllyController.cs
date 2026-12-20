@@ -97,7 +97,8 @@ public sealed class AllyController : MonoBehaviour
         Vector3 center = stationed ? CommandPosition : playerPosition;
         float radius = command == SquadCommand.Charge ? party.ChargeRadius
             : command == SquadCommand.Defend ? party.DefendRadius : party.LeashRadius;
-        Vector3 formation = Quaternion.Euler(0f, slot * 90f, 0f) * Vector3.forward;
+        float angle = (slot % 4) * 90f + (slot / 4) * 45f;
+        Vector3 formation = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
         Vector3 goal = center + formation * (stationed ? 0.8f : party.FormationRadius);
         UpdateDefense();
 

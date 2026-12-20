@@ -9,6 +9,10 @@ public sealed class PlayerController : MonoBehaviour
     [SerializeField] private Camera gameplayCamera;
     [SerializeField] private InputActionAsset inputActions;
     [SerializeField] private LayerMask groundLayers;
+    [SerializeField] private GameObject visualPrefab;
+    [SerializeField] private GameObject rightHand;
+    [SerializeField] private AnimationClip idleClip;
+    [SerializeField] private AnimationClip runClip;
     [SerializeField, Min(0f)] private float moveSpeed = 6f;
     [SerializeField] private bool showControls = true;
 
@@ -30,6 +34,16 @@ public sealed class PlayerController : MonoBehaviour
     {
         characterController = GetComponent<CharacterController>();
         health = GetComponent<Health>();
+        if (visualPrefab != null)
+        {
+            GameObject visual = Instantiate(visualPrefab, transform, false);
+            Vector3 feet = characterController.center + Vector3.down * (characterController.height * 0.5f);
+            visual.transform.SetLocalPositionAndRotation(feet, Quaternion.identity);
+            CharacterEquipment.Attach(visual, rightHand);
+            CharacterLocomotion.Attach(visual, idleClip, runClip);
+            if (TryGetComponent(out Renderer body))
+                body.enabled = false;
+        }
         if (gameplayCamera == null || !health.IsAlive || Time.timeScale == 0f)
             gameplayCamera = Camera.main;
     }

@@ -11,6 +11,7 @@ public sealed class DungeonManager : MonoBehaviour
         [Min(0)] public int ranged;
         [Min(0)] public int elite;
         public bool prison;
+        [Min(0)] public int extraPrisons;
         public bool augment;
         public bool boss;
     }
@@ -36,19 +37,19 @@ public sealed class DungeonManager : MonoBehaviour
     [SerializeField] private Room[] rooms =
     {
         new() { melee = 2, prison = true },
-        new() { melee = 5, augment = true },
-        new() { melee = 4, ranged = 3, prison = true, augment = true },
-        new() { melee = 8, ranged = 3, augment = true },
-        new() { melee = 4, elite = 1, prison = true, augment = true },
+        new() { melee = 5, prison = true, augment = true },
+        new() { melee = 4, ranged = 3, prison = true, extraPrisons = 1, augment = true },
+        new() { melee = 8, ranged = 3, prison = true, augment = true },
+        new() { melee = 4, elite = 1, prison = true, extraPrisons = 1, augment = true },
         new() { prison = true, augment = true },
         new() { boss = true }
     };
 
     private readonly HashSet<Health> enemies = new();
     private readonly List<Health> availablePrisons = new();
+    private readonly HashSet<Health> activePrisons = new();
     private GameObject[] gates;
     private Transform roomActors;
-    private Health prison;
     private Health boss;
     private int roomIndex;
     private bool awaitingAugment;
@@ -67,7 +68,14 @@ public sealed class DungeonManager : MonoBehaviour
             augments.Connect(this, combat.Commands);
         }
 
-        availablePrisons.AddRange(prisonTemplates);
+        if (prisonTemplates != null)
+        {
+            foreach (Health template in prisonTemplates)
+            {
+                if (template != null && !availablePrisons.Contains(template))
+                    availablePrisons.Add(template);
+            }
+        }
         BuildRooms();
         EnterRoom(0);
     }
@@ -77,7 +85,7 @@ public sealed class DungeonManager : MonoBehaviour
         if (game.State != GameManager.RunState.Playing)
             return;
 
-        if (!cleared && !awaitingAugment && enemies.Count == 0 && prison == null)
+        if (!cleared && !awaitingAugment && enemies.Count == 0 && activePrisons.Count == 0)
             ResolveRoom();
 
         if (cleared && roomIndex + 1 < rooms.Length
@@ -139,7 +147,7 @@ public sealed class DungeonManager : MonoBehaviour
         cleared = false;
         awaitingAugment = false;
         boss = null;
-        prison = null;
+        activePrisons.Clear();
         enemies.Clear();
         roomActors = new GameObject($"Room {index + 1} Actors").transform;
         roomActors.SetParent(transform, false);
@@ -182,11 +190,14 @@ public sealed class DungeonManager : MonoBehaviour
             }
         }
 
-        if (room.prison && availablePrisons.Count > 0)
+        int prisonCount = Mathf.Min((room.prison ? 1 : 0) + room.extraPrisons, availablePrisons.Count);
+        for (int i = 0; i < prisonCount; i++)
         {
             int choice = UnityEngine.Random.Range(0, availablePrisons.Count);
-            prison = Spawn(availablePrisons[choice], center + new Vector3(0f, 1f, -2f));
+            float x = (i - (prisonCount - 1) * 0.5f) * 2.5f;
+            Health prison = Spawn(availablePrisons[choice], center + new Vector3(x, 1f, -2f));
             availablePrisons.RemoveAt(choice);
+            activePrisons.Add(prison);
             prison.Died += OnPrisonBroken;
             prison.gameObject.SetActive(true);
         }
@@ -215,7 +226,7 @@ public sealed class DungeonManager : MonoBehaviour
     private void OnPrisonBroken(Health brokenPrison)
     {
         brokenPrison.Died -= OnPrisonBroken;
-        prison = null;
+        activePrisons.Remove(brokenPrison);
     }
 
     private void BuildRooms()
@@ -279,7 +290,8 @@ public sealed class DungeonManager : MonoBehaviour
 
         float left = Screen.width - 218f;
         GUI.Box(new Rect(left, 16f, 202f, 67f), $"ROOM {roomIndex + 1} / {rooms.Length}");
-        string status = cleared ? "EXIT OPEN" : $"HOSTILES {enemies.Count}" + (prison != null ? "   RESCUE 1" : "");
+        string status = cleared ? "EXIT OPEN" : $"HOSTILES {enemies.Count}"
+            + (activePrisons.Count > 0 ? $"   RESCUE {activePrisons.Count}" : "");
         if (boss != null)
             status = $"WARDEN  {boss.CurrentHealth:0}/{boss.MaxHealth:0} HP";
         GUI.Label(new Rect(left + 14f, 44f, 188f, 26f), status);
