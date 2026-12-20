@@ -10,10 +10,13 @@ public sealed class Health : MonoBehaviour
     [SerializeField, Min(1f)] private float maxHealth = 100f;
 
     private float invulnerableUntil;
+    private float shield;
+    private float shieldUntil;
 
     public Team Team => team;
     public float MaxHealth => maxHealth;
     public float CurrentHealth { get; private set; }
+    public float DamageMultiplier { get; set; } = 1f;
     public bool IsAlive => CurrentHealth > 0f;
     public static IReadOnlyList<Health> ActiveTargets => activeTargets;
     public event Action<Health> Died;
@@ -33,9 +36,38 @@ public sealed class Health : MonoBehaviour
         activeTargets.Remove(this);
     }
 
+    public void Initialize(Team initialTeam, float initialMaxHealth)
+    {
+        team = initialTeam;
+        maxHealth = Mathf.Max(1f, initialMaxHealth);
+        CurrentHealth = maxHealth;
+        invulnerableUntil = 0f;
+        shield = 0f;
+        shieldUntil = 0f;
+        DamageMultiplier = 1f;
+    }
+
+    public bool TryRevive(float healthFraction)
+    {
+        if (IsAlive || healthFraction <= 0f)
+            return false;
+
+        CurrentHealth = maxHealth * Mathf.Clamp01(healthFraction);
+        return true;
+    }
+
     public void GrantInvulnerability(float duration)
     {
         invulnerableUntil = Mathf.Max(invulnerableUntil, Time.time + duration);
+    }
+
+    public void GrantShield(float amount, float duration)
+    {
+        if (!IsAlive || amount <= 0f || duration <= 0f)
+            return;
+
+        shield = Time.time < shieldUntil ? Mathf.Max(shield, amount) : amount;
+        shieldUntil = Time.time + duration;
     }
 
     public bool CanBeHitBy(Team attacker, bool canDamagePrison)
@@ -54,6 +86,13 @@ public sealed class Health : MonoBehaviour
         if (amount <= 0f || Time.time < invulnerableUntil || !CanBeHitBy(attacker, canDamagePrison))
             return false;
 
+        amount *= Mathf.Max(0f, DamageMultiplier);
+        if (Time.time < shieldUntil && shield > 0f)
+        {
+            float absorbed = Mathf.Min(amount, shield);
+            shield -= absorbed;
+            amount -= absorbed;
+        }
         CurrentHealth = Mathf.Max(0f, CurrentHealth - amount);
         if (!IsAlive)
             Died?.Invoke(this);

@@ -22,6 +22,8 @@ public sealed class PlayerCombat : MonoBehaviour
     [SerializeField, Min(0f)] private float ultimateCooldown = 20f;
     [SerializeField] private bool showHud = true;
     [SerializeField] private Health practiceTarget;
+    [SerializeField] private PartyManager party;
+    [SerializeField] private CommandController commands;
 
     private readonly HashSet<Health> areaTargets = new();
     private PlayerController player;
@@ -39,13 +41,14 @@ public sealed class PlayerCombat : MonoBehaviour
 
     private void Update()
     {
-        if (!health.IsAlive || Time.timeScale == 0f)
+        if (!health.IsAlive || Time.timeScale == 0f || (commands != null && commands.BlocksCombatInput))
             return;
 
         float now = Time.time;
         Mouse mouse = Mouse.current;
         if (mouse != null && mouse.leftButton.isPressed && now >= nextAttack
-            && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
+            && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject())
+            && (party == null || !party.IsPointerOverHud(mouse.position.ReadValue())))
         {
             Fire();
             nextAttack = now + attackInterval;
