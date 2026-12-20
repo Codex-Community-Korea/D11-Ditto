@@ -6,8 +6,7 @@ using UnityEngine.InputSystem;
 [DefaultExecutionOrder(-5)]
 public sealed class CommandController : MonoBehaviour
 {
-    private static readonly SquadCommand[] Directions =
-        { SquadCommand.Charge, SquadCommand.Borrow, SquadCommand.Return, SquadCommand.Defend };
+    private static readonly int WheelHoverProperty = Shader.PropertyToID("_Hover");
 
     [SerializeField] private PartyManager party;
     [SerializeField] private Camera gameplayCamera;
@@ -24,6 +23,9 @@ public sealed class CommandController : MonoBehaviour
     private bool validGround;
     private float readyAt;
     private SquadCommand hovered;
+    private float hoverAmount;
+    private Texture2D wheelArtwork;
+    private Material wheelMaterial;
     private string markerLabel;
     private Vector3 markerPosition;
     private float markerUntil;
@@ -33,6 +35,20 @@ public sealed class CommandController : MonoBehaviour
     public bool BlocksCombatInput { get; private set; }
     public event Action<AllyController> BorrowRequested;
     public event Action<SquadCommand, Vector3> CommandSucceeded;
+
+    private void Awake()
+    {
+        wheelArtwork = Resources.Load<Texture2D>("CommandWheel");
+        Shader shader = Resources.Load<Shader>("CommandWheelHover");
+        if (shader != null && shader.isSupported)
+            wheelMaterial = new Material(shader);
+    }
+
+    private void OnDestroy()
+    {
+        if (wheelMaterial != null)
+            Destroy(wheelMaterial);
+    }
 
     private void Update()
     {
@@ -55,13 +71,23 @@ public sealed class CommandController : MonoBehaviour
             IsOpen = true;
             BlocksCombatInput = true;
             pressPosition = pointer;
+            hovered = SquadCommand.Follow;
+            hoverAmount = 0f;
             validGround = TryReadGround(pointer, out groundPosition);
         }
 
         if (!IsOpen)
             return;
 
-        hovered = ReadDirection(pointer - pressPosition);
+        SquadCommand direction = ReadDirection(pointer - pressPosition);
+        if (direction != hovered)
+        {
+            hovered = direction;
+            hoverAmount = 0f;
+        }
+        if (hovered != SquadCommand.Follow)
+            hoverAmount = Mathf.MoveTowards(hoverAmount, 1f, Time.unscaledDeltaTime * 9f);
+
         if (keyboard.escapeKey.wasPressedThisFrame)
             IsOpen = false;
         else if (keyboard.gKey.wasReleasedThisFrame || !keyboard.gKey.isPressed)
@@ -94,8 +120,8 @@ public sealed class CommandController : MonoBehaviour
         if (delta.sqrMagnitude < deadZone * deadZone)
             return SquadCommand.Follow;
         if (Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
-            return delta.x > 0f ? SquadCommand.Borrow : SquadCommand.Defend;
-        return delta.y > 0f ? SquadCommand.Charge : SquadCommand.Return;
+            return delta.x > 0f ? SquadCommand.Borrow : SquadCommand.Return;
+        return delta.y > 0f ? SquadCommand.Charge : SquadCommand.Defend;
     }
 
     private string GetBlockReason(SquadCommand command)
@@ -137,6 +163,8 @@ public sealed class CommandController : MonoBehaviour
         ShowMarker(command, location);
         if (commandSound != null)
             AudioSource.PlayClipAtPoint(commandSound, location);
+        else
+            CombatPresentation.Play(CombatPresentation.Cue.AllyCommand, party.Player.position, 0.32f);
         CommandSucceeded?.Invoke(command, location);
     }
 
@@ -190,51 +218,51 @@ public sealed class CommandController : MonoBehaviour
             if (label.z > 0f)
                 GUI.Label(new Rect(label.x - 34f, Screen.height - label.y - 12f, 100f, 24f), markerLabel);
         }
-        if (!IsOpen)
+        if (!IsOpen || Event.current.type != EventType.Repaint)
             return;
 
-        float x = Screen.width >= 340f ? Mathf.Clamp(pressPosition.x, 170f, Screen.width - 170f) : Screen.width * 0.5f;
-        float screenY = Screen.height - pressPosition.y;
-        float y = Screen.height >= 190f ? Mathf.Clamp(screenY, 95f, Screen.height - 95f) : Screen.height * 0.5f;
-        for (int index = 0; index < Directions.Length; index++)
+        float size = Mathf.Min(370f, Screen.height * 0.48f, Screen.width * 0.72f);
+        float paddedSize = size * 1.22f;
+        float edge = paddedSize * 0.5f;
+        Vector2 point = new(Mathf.Clamp(pressPosition.x, edge, Screen.width - edge),
+            Mathf.Clamp(Screen.height - pressPosition.y, edge, Screen.height - edge));
+        if (wheelArtwork != null && wheelMaterial != null)
         {
-            Vector2 offset = index switch
+            Vector2 direction = hovered switch
             {
-                0 => new Vector2(0f, -60f),
-                1 => new Vector2(110f, 0f),
-                2 => new Vector2(0f, 60f),
-                _ => new Vector2(-110f, 0f)
+                SquadCommand.Charge => Vector2.up,
+                SquadCommand.Borrow => Vector2.right,
+                SquadCommand.Return => Vector2.left,
+                SquadCommand.Defend => Vector2.down,
+                _ => Vector2.zero
             };
-            DrawCommand(Directions[index], new Rect(x + offset.x - 52f, y + offset.y - 21f, 104f, 42f));
+            float lift = Mathf.SmoothStep(0f, 1f, hoverAmount);
+            wheelMaterial.SetVector(WheelHoverProperty, new Vector4(direction.x, direction.y, lift, 0f));
+            Graphics.DrawTexture(new Rect(point.x - edge, point.y - edge, paddedSize, paddedSize),
+                wheelArtwork, new Rect(0f, 0f, 1f, 1f), 0, 0, 0, 0, Color.white, wheelMaterial);
         }
-        string center = hovered == SquadCommand.Follow ? "Drag to select" : "Release F";
-        GUI.Box(new Rect(x - 51f, y - 16f, 102f, 32f), center);
-    }
+        else if (wheelArtwork != null)
+            GUI.DrawTexture(new Rect(point.x - size * 0.5f, point.y - size * 0.5f, size, size), wheelArtwork);
+        else
+            GUI.Box(new Rect(point.x - 105f, point.y - 34f, 210f, 68f),
+                $"↑ Charge   → Borrow\n← Return   ↓ Defend\n{hovered}");
 
-    private void DrawCommand(SquadCommand command, Rect bounds)
-    {
-        string blocked = GetBlockReason(command);
-        string icon = command switch
+        if (hovered != SquadCommand.Follow)
         {
-            SquadCommand.Charge => "↑",
-            SquadCommand.Borrow => "→",
-            SquadCommand.Return => "↓",
-            _ => "←"
-        };
-        Color previous = GUI.color;
-        GUI.color = hovered == command ? CommandColor(command) : blocked == null ? Color.white : Color.gray;
-        GUI.Box(bounds, $"{icon} {command}\n{(blocked ?? " ")}");
-        GUI.color = previous;
+            string blocked = GetBlockReason(hovered);
+            if (blocked != null)
+                GUI.Box(new Rect(point.x - 85f, Mathf.Min(point.y + edge, Screen.height - 26f), 170f, 24f), blocked);
+        }
     }
 
     private static Color CommandColor(SquadCommand command)
     {
         return command switch
         {
-            SquadCommand.Charge => new Color(1f, 0.58f, 0.27f),
+            SquadCommand.Charge => new Color(1f, 0.35f, 0.3f),
             SquadCommand.Borrow => new Color(0.81f, 0.54f, 1f),
-            SquadCommand.Return => new Color(0.52f, 1f, 0.68f),
-            _ => new Color(0.36f, 0.83f, 1f)
+            SquadCommand.Return => new Color(0.36f, 0.83f, 1f),
+            _ => new Color(1f, 0.76f, 0.36f)
         };
     }
 }

@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 341013f44f1148f59dc4b6c4f3f619bd, type: 3}
+  m_Name: CombatPresentation
+  m_EditorClassIdentifier:
+  skillSounds:
+  - {fileID: 8300000, guid: 80a04f4eb8c56a24c82b1f4314f0ba78, type: 3}
+  - {fileID: 8300000, guid: 11f5a6ec61bc7ae46b15ed167b50519a, type: 3}
+  - {fileID: 8300000, guid: 0f806d9f8ebdc0c4990726f6cdfae22e, type: 3}
+  - {fileID: 8300000, guid: 640497f2589cc26499ee347fa4ec86ca, type: 3}
+  - {fileID: 8300000, guid: 80a04f4eb8c56a24c82b1f4314f0ba78, type: 3}
+  - {fileID: 8300000, guid: 11f5a6ec61bc7ae46b15ed167b50519a, type: 3}
+  - {fileID: 8300000, guid: d043519c03adf5b4bbba96049cd1de44, type: 3}
+  - {fileID: 8300000, guid: 15519c007e7ba5241802ac3ac4c53b, type: 3}
+  - {fileID: 8300000, guid: c54d31c7df8cb7d4e80622a6f62f4507, type: 3}
+  - {fileID: 8300000, guid: 80a04f4eb8c56a24c82b1f4314f0ba78, type: 3}
+  - {fileID: 8300000, guid: bfca528ec585a864ebff437b4ab6d80e, type: 3}
+  - {fileID: 8300000, guid: 80a04f4eb8c56a24c82b1f4314f0ba78, type: 3}
+  - {fileID: 8300000, guid: d64e4487ce196b64b97f65f33819a0e0, type: 3}
+  - {fileID: 8300000, guid: 339d6920ba96a9e44912e66d36be4f4c, type: 3}
+  bossSlash: {fileID: 4805240366591498833, guid: 21a998651bdf326429e37004e170b7d4, type: 3}

@@ -60,7 +60,10 @@ public sealed class EnemyController : MonoBehaviour
             skeletonPrefab = defaultSkeletonPrefab;
         }
         if (skeletonPrefab != null)
+        {
             CreateSkeleton();
+            MovementAudio.Attach(gameObject, DungeonAudio.SkeletonRattle, playerFootsteps: false);
+        }
     }
 
 #if UNITY_EDITOR
@@ -149,6 +152,28 @@ public sealed class EnemyController : MonoBehaviour
         currentClip = clip;
         skeletonAnimations[idleClipName] = clip;
         skeletonAnimator.Play(SkeletonState, 0, 0f);
+    }
+
+    internal void EnlargeBossModel(float scale) => skeletonScale *= scale;
+
+    internal float PlayBossSlash(float timeToImpact)
+    {
+        AnimationClip clip = CombatPresentation.BossSlash;
+        if (skeletonAnimations == null || clip == null)
+            return 0f;
+
+        float speed = Mathf.Max(0.1f, clip.length * 0.43f / timeToImpact);
+        currentClip = null;
+        skeletonAnimator.speed = speed;
+        PlaySkeletonClip(clip);
+        return clip.length / speed;
+    }
+
+    internal void EndBossSlash()
+    {
+        if (skeletonAnimator != null)
+            skeletonAnimator.speed = 1f;
+        PlaySkeletonClip(null);
     }
 
     private void OnDestroy()
@@ -309,8 +334,11 @@ public sealed class EnemyController : MonoBehaviour
             : target.transform.position;
         Vector3 direction = aim - origin;
         if (direction.sqrMagnitude > 0.0001f)
+        {
             Projectile.Spawn(health, origin, direction, effectMaterial,
                 attackDamage, projectileSpeed, attackRange, bone: true);
+            CombatPresentation.Play(CombatPresentation.Cue.EnemySkill, origin, 0.24f);
+        }
     }
 
     private void ShowSlamWarning()
@@ -344,6 +372,7 @@ public sealed class EnemyController : MonoBehaviour
 
     private void FinishSlam()
     {
+        CombatPresentation.Play(CombatPresentation.Cue.EnemySkill, transform.position, 0.34f);
         slamAt = 0f;
         warning.widthMultiplier = 0.28f;
         clearWarningAt = Time.time + 0.12f;

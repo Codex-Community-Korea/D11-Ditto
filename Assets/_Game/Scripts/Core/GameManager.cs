@@ -20,15 +20,24 @@ public sealed class GameManager : MonoBehaviour
     private static bool skipTitleOnRestart;
     private Texture2D teamLogo;
     private Texture2D dungeonLogo;
+    private Texture2D clearArtwork;
+    private Texture2D failedArtwork;
     private GUIStyle titlePrompt;
-    private float titleStartedAt = -1f;
+    private float titleElapsed;
+    private bool titleFrameDrawn;
+    private Camera titleCamera;
+    private int titleCameraMask;
+    private CameraClearFlags titleCameraClearFlags;
+    private Color titleCameraBackground;
     private bool tableauPrepared;
     private bool titleFading;
     private float titleFadeStartedAt;
     private OpeningCutscene opening;
+    private float resultStartedAt;
     internal static bool HidesGameplayHud => current != null
         && (current.State == RunState.AugmentSelection || current.State == RunState.Roster
-            || current.State == RunState.Title || current.State == RunState.Opening);
+            || current.State == RunState.Title || current.State == RunState.Opening
+            || current.State == RunState.Won || current.State == RunState.Lost);
     public RunState State { get; private set; }
 
     private void Awake()
@@ -51,6 +60,7 @@ public sealed class GameManager : MonoBehaviour
 
     private void OnDisable()
     {
+        RestoreTitleCamera();
         if (current == this)
             current = null;
         player.Died -= Lose;
@@ -69,6 +79,15 @@ public sealed class GameManager : MonoBehaviour
         {
             if (opening == null || !opening.Advance())
                 SetState(RunState.Playing);
+            return;
+        }
+        if (State == RunState.Won || State == RunState.Lost)
+        {
+            float elapsed = Time.unscaledTime - resultStartedAt;
+            if (State == RunState.Won && opening != null)
+                opening.UpdateVictory(elapsed);
+            if (elapsed >= 1.2f && keyboard != null && keyboard.enterKey.wasPressedThisFrame)
+                Restart();
             return;
         }
         if (keyboard == null)
@@ -101,17 +120,33 @@ public sealed class GameManager : MonoBehaviour
     private void UpdateTitle(Keyboard keyboard)
     {
         float now = Time.unscaledTime;
-        if (titleStartedAt < 0f)
-            titleStartedAt = now;
-        float elapsed = now - titleStartedAt;
-        if (!tableauPrepared && elapsed >= TableauStart - LogoFade)
+        if (!tableauPrepared && titleCamera == null && player.TryGetComponent(out PlayerController controller))
+        {
+            titleCamera = controller.GameplayCamera;
+            if (titleCamera != null)
+            {
+                titleCameraMask = titleCamera.cullingMask;
+                titleCameraClearFlags = titleCamera.clearFlags;
+                titleCameraBackground = titleCamera.backgroundColor;
+                titleCamera.cullingMask = 0;
+                titleCamera.clearFlags = CameraClearFlags.SolidColor;
+                titleCamera.backgroundColor = Color.black;
+            }
+        }
+        if (titleFrameDrawn)
+        {
+            titleElapsed += Mathf.Min(Time.unscaledDeltaTime, 0.075f);
+            titleFrameDrawn = false;
+        }
+        if (!tableauPrepared && titleElapsed >= TableauStart)
         {
             tableauPrepared = true;
+            RestoreTitleCamera();
             if (opening != null)
                 opening.Prepare();
         }
         if (opening != null && opening.IsPrepared)
-            opening.UpdateTitleTableau(Mathf.Max(0f, elapsed - TableauStart));
+            opening.UpdateTitleTableau(Mathf.Max(0f, titleElapsed - TableauStart));
 
         if (titleFading && now - titleFadeStartedAt >= titleFadeDuration)
         {
@@ -124,17 +159,36 @@ public sealed class GameManager : MonoBehaviour
                 SetState(RunState.Playing);
             return;
         }
-        if (!titleFading && elapsed >= TableauStart + TableauFade && keyboard != null && keyboard.anyKey.wasPressedThisFrame)
+        if (!titleFading && titleElapsed >= TableauStart + TableauFade && keyboard != null && keyboard.anyKey.wasPressedThisFrame)
         {
             titleFading = true;
             titleFadeStartedAt = now;
         }
     }
 
+    private void RestoreTitleCamera()
+    {
+        if (titleCamera == null)
+            return;
+
+        titleCamera.cullingMask = titleCameraMask;
+        titleCamera.clearFlags = titleCameraClearFlags;
+        titleCamera.backgroundColor = titleCameraBackground;
+        titleCamera = null;
+    }
+
     internal void SetOpening(OpeningCutscene cutscene)
     {
         opening = cutscene;
     }
+
+#if UNITY_EDITOR
+    internal void StartBossRecording()
+    {
+        RestoreTitleCamera();
+        SetState(RunState.Playing);
+    }
+#endif
 
     public bool BeginAugmentSelection()
     {
@@ -154,13 +208,23 @@ public sealed class GameManager : MonoBehaviour
     public void Win()
     {
         if (State == RunState.Playing && player.IsAlive)
+        {
             SetState(RunState.Won);
+            resultStartedAt = Time.unscaledTime;
+            clearArtwork = Resources.Load<Texture2D>("DungeonClear");
+            if (opening != null)
+                opening.PrepareVictory();
+        }
     }
 
     private void Lose(Health source)
     {
-        if (State != RunState.Won)
-            SetState(RunState.Lost);
+        if (State == RunState.Won || State == RunState.Lost)
+            return;
+
+        SetState(RunState.Lost);
+        resultStartedAt = Time.unscaledTime;
+        failedArtwork = Resources.Load<Texture2D>("DungeonFailed");
     }
 
     private void SetState(RunState state)
@@ -183,35 +247,79 @@ public sealed class GameManager : MonoBehaviour
             DrawTitle();
             return;
         }
+        if (State == RunState.Won || State == RunState.Lost)
+        {
+            DrawResult();
+            return;
+        }
 
         if (State == RunState.Playing || State == RunState.AugmentSelection || State == RunState.Roster)
             return;
 
         Rect panel = new((Screen.width - 260f) * 0.5f, (Screen.height - 138f) * 0.5f, 260f, 138f);
-        string title = State == RunState.Won ? "DUNGEON ESCAPED"
-            : State == RunState.Lost ? "RUN FAILED" : "PAUSED";
-        GUI.Box(panel, title);
+        GUI.Box(panel, "PAUSED");
         if (State == RunState.Paused && GUI.Button(new Rect(panel.x + 25f, panel.y + 37f, 210f, 32f), "Resume"))
             SetState(RunState.Playing);
         if (GUI.Button(new Rect(panel.x + 25f, panel.y + 86f, 210f, 32f), "Restart"))
+            Restart();
+    }
+
+    private void Restart()
+    {
+        skipTitleOnRestart = true;
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(gameObject.scene.buildIndex);
+    }
+
+    private void DrawResult()
+    {
+        if (Event.current.type != EventType.Repaint)
+            return;
+
+        const float fadeDuration = 0.78f;
+        float elapsed = Time.unscaledTime - resultStartedAt;
+        float transition = Mathf.SmoothStep(0f, 1f, elapsed / fadeDuration);
+        bool won = State == RunState.Won;
+        bool dancing = won && opening != null && opening.IsPrepared;
+        Rect screen = new(0f, 0f, Screen.width, Screen.height);
+        Color previous = GUI.color;
+        int previousDepth = GUI.depth;
+        GUI.depth = -100;
+        float cover = dancing ? 1f - transition : won ? 1f : transition;
+        GUI.color = new Color(0f, 0f, 0f, cover);
+        GUI.DrawTexture(screen, Texture2D.whiteTexture);
+
+        Texture2D artwork = won ? clearArtwork : failedArtwork;
+        float logoStart = won ? 0.22f : fadeDuration;
+        if (artwork != null && elapsed >= logoStart)
         {
-            skipTitleOnRestart = true;
-            Time.timeScale = 1f;
-            SceneManager.LoadScene(gameObject.scene.buildIndex);
+            float opacity = Mathf.SmoothStep(0f, 1f, (elapsed - logoStart) / 0.5f);
+            GUI.color = new Color(1f, 1f, 1f, opacity);
+            Rect bounds = dancing
+                ? new Rect(screen.width * 0.60f, screen.height * 0.27f, screen.width * 0.37f, screen.height * 0.45f)
+                : new Rect(screen.width * 0.19f, screen.height * 0.27f, screen.width * 0.62f, screen.height * 0.46f);
+            GUI.DrawTexture(bounds, artwork, ScaleMode.ScaleToFit, true);
         }
+        GUI.color = previous;
+        GUI.depth = previousDepth;
     }
 
     private void DrawTitle()
     {
+        if (Event.current.type != EventType.Repaint)
+            return;
+
         Rect screen = new(0f, 0f, Screen.width, Screen.height);
-        float elapsed = titleStartedAt < 0f ? 0f : Time.unscaledTime - titleStartedAt;
+        float elapsed = titleElapsed;
         Color previous = GUI.color;
+        int previousDepth = GUI.depth;
+        GUI.depth = -100;
         if (elapsed < TableauStart)
         {
-            GUI.color = Color.white;
-            GUI.DrawTexture(screen, Texture2D.blackTexture);
-            DrawLogo(screen, teamLogo, elapsed);
-            DrawLogo(screen, dungeonLogo, elapsed - LogoSpan - LogoGap);
+            GUI.color = Color.black;
+            GUI.DrawTexture(screen, Texture2D.whiteTexture, ScaleMode.StretchToFill, false);
+            DrawLogo(screen, teamLogo, elapsed, 1f);
+            DrawLogo(screen, dungeonLogo, elapsed - LogoSpan - LogoGap, 0.70f);
         }
         else
         {
@@ -237,15 +345,18 @@ public sealed class GameManager : MonoBehaviour
             GUI.Label(prompt, "PRESS ANY KEY TO START", titlePrompt);
         }
         GUI.color = previous;
+        GUI.depth = previousDepth;
+        titleFrameDrawn = true;
     }
 
-    private static void DrawLogo(Rect screen, Texture2D logo, float elapsed)
+    private static void DrawLogo(Rect screen, Texture2D logo, float elapsed, float scale)
     {
         if (logo == null || elapsed <= 0f || elapsed >= LogoSpan)
             return;
 
         float opacity = Mathf.SmoothStep(0f, 1f, Mathf.Min(elapsed, LogoSpan - elapsed) / LogoFade);
         GUI.color = new Color(1f, 1f, 1f, opacity);
-        GUI.DrawTexture(screen, logo, ScaleMode.ScaleToFit);
+        Vector2 size = screen.size * scale;
+        GUI.DrawTexture(new Rect(screen.center - size * 0.5f, size), logo, ScaleMode.ScaleToFit);
     }
 }

@@ -11,8 +11,6 @@ public sealed class AugmentManager : MonoBehaviour
     }
 
     private static readonly Rect CardFrameUv = new(0.15f, 0.02f, 0.70f, 0.96f);
-    private static readonly string[] KoreanFontNames =
-        { "Batang", "Malgun Gothic", "AppleMyungjo", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Serif KR" };
     private const float RevealDuration = 0.36f;
     private const float RevealStagger = 0.08f;
     private const float SelectionDuration = 0.65f;
@@ -229,7 +227,7 @@ public sealed class AugmentManager : MonoBehaviour
         float top = (Screen.height - height) * 0.5f;
         if (cardText == null)
         {
-            cardFont = CreateCardFont();
+            cardFont = KoreanUiFont.Create("증강이중검기능수능란근력심폐지구갑옷송곳니");
             cardText = new GUIStyle(GUI.skin.label)
             {
                 alignment = TextAnchor.UpperCenter,
@@ -320,32 +318,6 @@ public sealed class AugmentManager : MonoBehaviour
                 canSelect = false;
             }
         }
-    }
-
-    private static Font CreateCardFont()
-    {
-        const string sample = "증강이중검기능수능란근력심폐지구갑옷송곳니";
-        foreach (string family in KoreanFontNames)
-        {
-            Font font = Font.CreateDynamicFontFromOSFont(family, 20);
-            if (font == null)
-                continue;
-
-            font.RequestCharactersInTexture(sample, 20, FontStyle.Normal);
-            bool hasKorean = true;
-            foreach (char character in sample)
-            {
-                if (font.GetCharacterInfo(character, out _, 20, FontStyle.Normal))
-                    continue;
-                hasKorean = false;
-                break;
-            }
-            if (hasKorean)
-                return font;
-
-            Destroy(font);
-        }
-        return Font.CreateDynamicFontFromOSFont(KoreanFontNames, 20);
     }
 
     private void DrawCardTexture(Rect rect, Texture2D texture, Rect uv, float dissolve, float heat, float glow, float opacity)

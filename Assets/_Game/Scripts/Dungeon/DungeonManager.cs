@@ -49,9 +49,13 @@ public sealed partial class DungeonManager : MonoBehaviour
     [SerializeField] private Color roomLightColor = new(0.7f, 0.84f, 1f);
     [SerializeField] private LayerMask groundLayers;
     [SerializeField, Min(1f)] private float bossMaxHealth = 650f;
+    [SerializeField, Min(0.01f)] private float enemySizeMultiplier = 1.5f;
     [SerializeField, Min(1)] private int enemiesPerWave = 14;
     [SerializeField, Min(1)] private int maxActiveEnemies = 26;
     [SerializeField, Min(0.1f)] private float waveInterval = 3.5f;
+#if UNITY_EDITOR
+    [SerializeField] private bool startAtBossForRecording = true;
+#endif
     [SerializeField] private Room[] rooms =
     {
         new() { melee = 20, prison = true },
@@ -111,7 +115,7 @@ public sealed partial class DungeonManager : MonoBehaviour
         }
         game.gameObject.AddComponent<AllyRosterCards>().Initialize(game, party, roster);
         BuildRooms();
-        if (game.State == GameManager.RunState.Title && player.TryGetComponent(out PlayerController playerController))
+        if (player.TryGetComponent(out PlayerController playerController))
         {
             OpeningCutscene cutscene = game.gameObject.AddComponent<OpeningCutscene>();
             cutscene.Initialize(playerController, party, roster, floorTile, stoneWall, wallTorch, cellGrate, roomMaterial);
@@ -121,8 +125,40 @@ public sealed partial class DungeonManager : MonoBehaviour
         allyNavigation.collectObjects = CollectObjects.Children;
         allyNavigation.layerMask = LayerMask.GetMask("Ground", "Wall");
         allyNavigation.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
+#if UNITY_EDITOR
+        if (startAtBossForRecording && TryStartBossRecording(player))
+            return;
+#endif
         EnterRoom(0);
     }
+
+#if UNITY_EDITOR
+    private bool TryStartBossRecording(GameObject player)
+    {
+        int bossRoom = Array.FindIndex(rooms, room => room.boss);
+        if (bossRoom < 0 || eliteTemplate == null)
+            return false;
+
+        Vector3 forward = RoomForward(bossRoom);
+        Vector3 position = roomCenters[bossRoom] - forward * 4.5f + Vector3.up;
+        Quaternion facing = Quaternion.LookRotation(forward);
+        player.TryGetComponent(out CharacterController motor);
+        bool restoreMotor = motor != null && motor.enabled;
+        if (restoreMotor)
+            motor.enabled = false;
+        player.transform.SetPositionAndRotation(position, facing);
+        if (restoreMotor)
+            motor.enabled = true;
+
+        EnterRoom(bossRoom);
+        party.RegroupAt(position, facing);
+        if (player.TryGetComponent(out PlayerController controller) && controller.GameplayCamera != null
+            && controller.GameplayCamera.TryGetComponent(out CameraFollow cameraFollow))
+            cameraFollow.SnapToTarget();
+        game.StartBossRecording();
+        return true;
+    }
+#endif
 
     private void LateUpdate()
     {
@@ -265,8 +301,11 @@ public sealed partial class DungeonManager : MonoBehaviour
             boss.transform.localScale = Vector3.one * 1.35f;
             boss.Initialize(Team.Enemies, bossMaxHealth);
             if (boss.TryGetComponent(out EnemyController standardEnemy))
+            {
+                standardEnemy.EnlargeBossModel(2.4f);
                 standardEnemy.enabled = false;
-            boss.gameObject.AddComponent<BossController>().Initialize(party.PlayerHealth, roomMaterial, groundLayers);
+            }
+            boss.gameObject.AddComponent<BossController>().Initialize(party.PlayerHealth, roomMaterial, groundLayers, standardEnemy);
             ActivateEnemy(boss);
         }
         else
@@ -345,7 +384,8 @@ public sealed partial class DungeonManager : MonoBehaviour
             int row = slot / columns;
             float x = (slot % columns - 3) * 1.85f + (row % 2 == 0 ? 0f : 0.35f);
             position = center + side * x + Vector3.up + forward * (6.45f - row * 1.55f);
-            if (Physics.CheckSphere(position, 0.65f, wallLayer, QueryTriggerInteraction.Ignore))
+            if (Physics.CheckSphere(position, Mathf.Max(0.65f, 0.55f * enemySizeMultiplier), wallLayer,
+                    QueryTriggerInteraction.Ignore))
                 continue;
 
             bool occupied = false;
@@ -353,7 +393,8 @@ public sealed partial class DungeonManager : MonoBehaviour
             {
                 Vector3 separation = actor.transform.position - position;
                 separation.y = 0f;
-                float clearance = actor == party.PlayerHealth ? 2.5f : 1.35f;
+                float clearance = actor == party.PlayerHealth ? 2.5f
+                    : actor.Team == Team.Enemies ? Mathf.Max(1.35f, enemySizeMultiplier) : 1.35f;
                 if (actor.IsAlive && separation.sqrMagnitude < clearance * clearance)
                 {
                     occupied = true;
@@ -433,6 +474,12 @@ public sealed partial class DungeonManager : MonoBehaviour
 
     private void ActivateEnemy(Health enemy)
     {
+        if (enemy.TryGetComponent(out CharacterController motor))
+        {
+            float groundOffset = (motor.height * 0.5f - motor.center.y) * Mathf.Abs(enemy.transform.lossyScale.y);
+            enemy.transform.position += Vector3.up * (groundOffset * (enemySizeMultiplier - 1f));
+        }
+        enemy.transform.localScale *= enemySizeMultiplier;
         enemies.Add(enemy);
         enemy.Died += OnEnemyDied;
         enemy.gameObject.SetActive(true);

@@ -41,7 +41,9 @@ public sealed class CameraFollow : MonoBehaviour
             gameObject.AddComponent<HitFeedback>();
     }
 
-    private void OnEnable()
+    private void OnEnable() => SnapToTarget();
+
+    internal void SnapToTarget()
     {
         yaw = 0f;
         transform.rotation = Quaternion.Euler(rotation);

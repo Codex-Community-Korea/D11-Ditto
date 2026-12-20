@@ -49,6 +49,7 @@ public sealed class Prison : MonoBehaviour
             return false;
 
         opened = true;
+        DungeonAudio.PlayGate(transform.position);
         openedAt = Time.time;
         hinge = transform.TransformPoint(Vector3.left * (doorWidth * 0.5f));
         if (captiveVisual != null)

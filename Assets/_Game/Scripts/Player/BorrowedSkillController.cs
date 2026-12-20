@@ -72,6 +72,14 @@ public sealed class BorrowedSkillController : MonoBehaviour
             return;
 
         readyAt[role] = Time.time + cooldown * combat.CooldownMultiplier;
+        CombatPresentation.Cue cue = role switch
+        {
+            AllyDefinition.Role.Sword => CombatPresentation.Cue.BorrowSword,
+            AllyDefinition.Role.Archer => CombatPresentation.Cue.BorrowArcher,
+            AllyDefinition.Role.Mage => CombatPresentation.Cue.BorrowMage,
+            _ => CombatPresentation.Cue.BorrowGuardian
+        };
+        CombatPresentation.Play(cue, transform.position, 0.55f);
     }
 
     internal void ReduceActiveCooldowns(float multiplier)

@@ -139,6 +139,7 @@ public sealed class PlayerCombat : MonoBehaviour
         nextSpin = now + spinCooldown * CooldownMultiplier;
         nextSpinHit = now;
         activeSpinVfx = CombatVfx.Play(spinVfx, Feet(), transform.rotation, transform, continuous: true);
+        CombatPresentation.Play(CombatPresentation.Cue.Spin, transform.position);
         UpdateSpin(now);
     }
 
@@ -173,6 +174,7 @@ public sealed class PlayerCombat : MonoBehaviour
             SpawnBlade(transform.forward);
 
         cameraFollow?.Shake(skillShake, 0.16f);
+        CombatPresentation.Play(CombatPresentation.Cue.Blade, transform.position);
         nextSkill = now + skillCooldown * CooldownMultiplier;
     }
 
@@ -191,6 +193,7 @@ public sealed class PlayerCombat : MonoBehaviour
         nextAttack = Mathf.Min(nextAttack, now + attackInterval / health.AttackFrequency / frenzyAttackSpeed);
         player.SetFrenzyTint(true);
         activeFrenzyVfx = CombatVfx.Play(ultimateVfx, transform.position, transform.rotation, transform, continuous: true);
+        CombatPresentation.Play(CombatPresentation.Cue.Frenzy, transform.position, 0.6f);
     }
 
     private void EndSpin()
@@ -252,6 +255,7 @@ public sealed class PlayerCombat : MonoBehaviour
     private IEnumerator Swing(float interval)
     {
         player.PlaySwing(interval);
+        CombatPresentation.Play(CombatPresentation.Cue.Swing, transform.position, 0.27f);
         yield return new WaitForSeconds(interval * 0.28f);
         if (!health.IsAlive || spinning)
             yield break;

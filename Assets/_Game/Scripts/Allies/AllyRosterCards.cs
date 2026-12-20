@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 public sealed class AllyRosterCards : MonoBehaviour
@@ -9,6 +10,8 @@ public sealed class AllyRosterCards : MonoBehaviour
     private IReadOnlyList<AllyDefinition> roster;
     private readonly RenderTexture[] pictures = new RenderTexture[PartyManager.Capacity];
     private readonly float[] revealStartedAt = new float[PartyManager.Capacity];
+    private readonly GUIContent[] descriptions = new GUIContent[PartyManager.Capacity];
+    private readonly string[] names = new string[PartyManager.Capacity];
     private GameManager game;
     private PartyManager party;
     private Camera previewCamera;
@@ -27,7 +30,15 @@ public sealed class AllyRosterCards : MonoBehaviour
         parchment = Resources.Load<Texture2D>("AllyRosterParchment");
         sealedScroll = Resources.Load<Texture2D>("AllyRosterScroll");
         for (int i = 0; i < revealStartedAt.Length; i++)
+        {
             revealStartedAt[i] = -1f;
+            if (i < roster.Count)
+            {
+                var (name, description) = GetCardText(roster[i]);
+                names[i] = name;
+                descriptions[i] = new GUIContent(description);
+            }
+        }
     }
 
     private void LateUpdate()
@@ -108,37 +119,45 @@ public sealed class AllyRosterCards : MonoBehaviour
         Paint(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.04f, 0.05f, 0.07f, 0.72f));
         const float gap = 12f;
         const float cardAspect = 1.35f;
-        float width = Mathf.Min(280f, (Screen.width * 0.92f - gap * 3f) / 4f,
-            (Screen.height * 0.9f - gap) * 0.5f * cardAspect);
+        int columns = Screen.width < 760f ? 2 : 4;
+        int rows = pictures.Length / columns;
+        float width = Mathf.Min(280f, (Screen.width * 0.92f - gap * (columns - 1)) / columns,
+            (Screen.height * 0.9f - gap * (rows - 1)) / rows * cardAspect);
         if (width <= 0f)
             return;
 
         float height = width / cardAspect;
-        float gridWidth = width * 4f + gap * 3f;
+        float gridWidth = width * columns + gap * (columns - 1);
         float left = (Screen.width - gridWidth) * 0.5f;
-        float top = (Screen.height - (height * 2f + gap)) * 0.5f;
+        float top = (Screen.height - (height * rows + gap * (rows - 1))) * 0.5f;
 
         if (cardLabel == null)
         {
-            cardFont = Font.CreateDynamicFontFromOSFont(
-                new[] { "Noto Serif KR", "Noto Serif CJK KR", "Batang", "AppleMyungjo", "Malgun Gothic" }, 16);
-            cardLabel = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            var sample = new StringBuilder();
+            for (int i = 0; i < names.Length && descriptions[i] != null; i++)
+                sample.Append(names[i]).Append(descriptions[i].text);
+            cardFont = KoreanUiFont.Create(sample.ToString());
+            cardLabel = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Normal,
+                padding = new RectOffset()
+            };
             if (cardFont != null)
                 cardLabel.font = cardFont;
             cardLabel.normal.textColor = new Color(0.24f, 0.12f, 0.06f);
             cardDescription = new GUIStyle(cardLabel)
             {
                 alignment = TextAnchor.UpperCenter,
-                fontStyle = FontStyle.Normal,
                 wordWrap = true
             };
         }
         cardLabel.fontSize = Mathf.Clamp(Mathf.RoundToInt(width * 0.065f), 10, 17);
-        cardDescription.fontSize = Mathf.Clamp(Mathf.RoundToInt(width * 0.05f), 9, 13);
+        int descriptionFontSize = Mathf.Clamp(Mathf.RoundToInt(width * 0.057f), 9, 15);
 
         for (int i = 0; i < pictures.Length; i++)
         {
-            Rect card = new(left + (i % 4) * (width + gap), top + (i / 4) * (height + gap), width, height);
+            Rect card = new(left + (i % columns) * (width + gap), top + (i / columns) * (height + gap), width, height);
             if (revealStartedAt[i] < 0f)
             {
                 DrawSealedScroll(card.center, height, 1f);
@@ -167,13 +186,15 @@ public sealed class AllyRosterCards : MonoBehaviour
             GUI.color = new Color(previous.r, previous.g, previous.b, previous.a * Mathf.InverseLerp(0.6f, 1f, progress));
             if (pictures[i] != null)
                 GUI.DrawTexture(new Rect(card.x + width * 0.08f, card.y + height * 0.05f,
-                    width * 0.84f, height * 0.45f), pictures[i], ScaleMode.ScaleToFit, true);
+                    width * 0.84f, height * 0.39f), pictures[i], ScaleMode.ScaleToFit, true);
 
-            var (name, description) = GetCardText(roster[i]);
-            GUI.Label(new Rect(card.x + width * 0.08f, card.y + height * 0.50f, width * 0.84f, height * 0.13f),
-                name, cardLabel);
-            GUI.Label(new Rect(card.x + width * 0.08f, card.y + height * 0.63f, width * 0.84f, height * 0.32f),
-                description, cardDescription);
+            GUI.Label(new Rect(card.x + width * 0.10f, card.y + height * 0.44f, width * 0.80f, height * 0.13f),
+                names[i], cardLabel);
+            Rect description = new(card.x + width * 0.10f, card.y + height * 0.58f, width * 0.80f, height * 0.34f);
+            cardDescription.fontSize = descriptionFontSize;
+            while (cardDescription.fontSize > 8 && cardDescription.CalcHeight(descriptions[i], description.width) > description.height)
+                cardDescription.fontSize--;
+            GUI.Label(description, descriptions[i], cardDescription);
             GUI.color = previous;
         }
     }

@@ -41,6 +41,7 @@ public sealed class PlayerController : MonoBehaviour
     public float MaxHealth => health.MaxHealth;
     public float CurrentHealth => health.CurrentHealth;
     internal Camera GameplayCamera => gameplayCamera;
+    internal bool IsRolling { get; private set; }
     internal Transform CreateOpeningVisual(Transform parent)
         => OpeningCutscene.CreateActor(visualPrefab, idleClip, rightHand, null, parent);
     internal (float Remaining, float Duration) RollTimer =>
@@ -81,6 +82,7 @@ public sealed class PlayerController : MonoBehaviour
     {
         characterController = GetComponent<CharacterController>();
         health = GetComponent<Health>();
+        MovementAudio.Attach(gameObject, DungeonAudio.Footsteps, playerFootsteps: true);
         combat = GetComponent<PlayerCombat>();
         if (visualPrefab != null)
         {
@@ -124,6 +126,7 @@ public sealed class PlayerController : MonoBehaviour
 
     private void Update()
     {
+        IsRolling = false;
         if (gameplayCamera == null || Time.timeScale == 0f || !health.IsAlive)
             return;
 
@@ -145,9 +148,11 @@ public sealed class PlayerController : MonoBehaviour
             rollRemaining = rollDuration;
             nextRoll = Time.time + rollCooldown * (combat != null ? combat.CooldownMultiplier : 1f);
             health.GrantInvulnerability(rollDuration);
+            CombatPresentation.Play(CombatPresentation.Cue.Roll, transform.position, 0.22f);
         }
         if (rollRemaining > 0f)
         {
+            IsRolling = true;
             float step = Mathf.Min(rollRemaining, Time.deltaTime);
             characterController.Move(rollDirection * (rollDistance * step / rollDuration)
                 + Vector3.up * (verticalSpeed * Time.deltaTime));

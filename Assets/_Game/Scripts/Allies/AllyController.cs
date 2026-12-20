@@ -46,6 +46,7 @@ public sealed class AllyController : MonoBehaviour
     private int nextWaypoint;
     private int routeVersion = -1;
     private float nextRouteUpdate;
+    private Vector3 routeGoal;
 
     public Health Health => health;
     public CharacterController Motor => motor;
@@ -209,13 +210,15 @@ public sealed class AllyController : MonoBehaviour
             else
             {
                 attackVfx = CombatVfx.Play(SkillVfx, transform.position - Vector3.up, transform.rotation);
+                CombatPresentation.Play(CombatPresentation.Cue.AllyAttack, transform.position, 0.27f);
                 StartCoroutine(AllyCommandEffects.Arrive(command, definition.role, health, projectileMaterial));
             }
         }
 
-        if (Time.time >= nextSearch || (target != null && !IsEnemyInRange(target, center, radius)))
+        float searchRadius = stationed ? radius : radius + party.FormationRadius;
+        if (Time.time >= nextSearch || (target != null && !IsEnemyInRange(target, center, searchRadius)))
         {
-            target = FindTarget(center, radius);
+            target = FindTarget(center, searchRadius);
             nextSearch = Time.time + 0.2f;
         }
 
@@ -242,9 +245,11 @@ public sealed class AllyController : MonoBehaviour
     private void MoveToward(Vector3 goal)
     {
         Vector3 position = transform.position;
-        if (party.NavigationVersion > 0)
+        Vector3 direct = Vector3.ProjectOnPlane(goal - position, Vector3.up);
+        if (party.NavigationVersion > 0 && BlocksMovement(direct))
         {
-            if (routeVersion != party.NavigationVersion || Time.time >= nextRouteUpdate)
+            if (routeVersion != party.NavigationVersion || Time.time >= nextRouteUpdate
+                || HorizontalDistanceSquared(routeGoal, goal) > 0.64f)
                 UpdateRoute(position, goal);
 
             while (nextWaypoint < waypoints.Length
@@ -258,6 +263,8 @@ public sealed class AllyController : MonoBehaviour
             }
             goal = waypoints[nextWaypoint];
         }
+        else
+            routeVersion = -1;
 
         Vector3 movement = goal - position;
         movement.y = 0f;
@@ -265,10 +272,25 @@ public sealed class AllyController : MonoBehaviour
         Move(Vector3.ClampMagnitude(movement / Mathf.Max(0.001f, Time.deltaTime * MovementSpeed), 1f));
     }
 
+    private bool BlocksMovement(Vector3 offset)
+    {
+        float distance = offset.magnitude;
+        if (distance <= 0.01f)
+            return false;
+
+        Vector3 center = transform.TransformPoint(motor.center);
+        float radius = Mathf.Max(0.01f, motor.radius - motor.skinWidth);
+        float halfSegment = Mathf.Max(0f, motor.height * 0.5f - motor.radius);
+        Vector3 axis = Vector3.up * halfSegment;
+        return Physics.CapsuleCast(center - axis, center + axis, radius, offset / distance,
+            distance, wallLayers, QueryTriggerInteraction.Ignore);
+    }
+
     private void UpdateRoute(Vector3 position, Vector3 goal)
     {
         routeVersion = party.NavigationVersion;
         nextRouteUpdate = Time.time + 0.24f + 0.02f * slot;
+        routeGoal = goal;
         nextWaypoint = 0;
         waypoints = System.Array.Empty<Vector3>();
 
@@ -343,6 +365,7 @@ public sealed class AllyController : MonoBehaviour
 
     private void Strike(Health enemy)
     {
+        CombatPresentation.Play(CombatPresentation.Cue.AllyAttack, transform.position, 0.22f);
         if (Role == AllyDefinition.Role.Guardian)
             attackVfx = CombatVfx.Play(SkillVfx, transform.position - Vector3.up, transform.rotation, transform);
         else
@@ -368,6 +391,7 @@ public sealed class AllyController : MonoBehaviour
 
     private void TauntNearby()
     {
+        CombatPresentation.Play(CombatPresentation.Cue.AllyAttack, transform.position, 0.3f);
         health.GrantInvulnerability(TauntDuration);
         CollectAreaTargets(transform.position, TauntRadius);
         foreach (Health enemy in areaTargets)
@@ -394,6 +418,7 @@ public sealed class AllyController : MonoBehaviour
 
     private void StartOrbit()
     {
+        CombatPresentation.Play(CombatPresentation.Cue.AllyAttack, transform.position, 0.27f);
         orbitStartedAt = Time.time;
         orbitEndsAt = Time.time + definition.orbitDuration;
         nextOrbitHit = Time.time;
@@ -447,6 +472,7 @@ public sealed class AllyController : MonoBehaviour
         if (direction.sqrMagnitude <= 0.001f)
             return;
 
+        CombatPresentation.Play(CombatPresentation.Cue.AllyAttack, origin, 0.2f);
         float range = Mathf.Max(definition.attackRange + 0.5f, direction.magnitude + 0.25f);
         int shotCount = DisplayName == "Rogue_Hooded" ? 5 : DisplayName == "Mage" ? 3 : 1;
         if (shotCount > 1)
