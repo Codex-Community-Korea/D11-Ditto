@@ -2,28 +2,34 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 [RequireComponent(typeof(CharacterController))]
+[RequireComponent(typeof(Health))]
+[DefaultExecutionOrder(-10)]
 public sealed class PlayerController : MonoBehaviour
 {
     [SerializeField] private Camera gameplayCamera;
     [SerializeField] private InputActionAsset inputActions;
     [SerializeField] private LayerMask groundLayers;
     [SerializeField, Min(0f)] private float moveSpeed = 6f;
-    [SerializeField, Min(1f)] private float maxHealth = 100f;
     [SerializeField] private bool showControls = true;
 
     private CharacterController characterController;
     private InputAction movement;
     private bool enabledMovement;
     private float verticalSpeed;
+    private float dashRemaining;
+    private float dashSpeed;
+    private Vector3 dashDirection;
+    private Health health;
 
-    public float MaxHealth => maxHealth;
-    public float CurrentHealth { get; private set; }
+    public Vector3 MoveDirection { get; private set; }
+    public float MaxHealth => health.MaxHealth;
+    public float CurrentHealth => health.CurrentHealth;
 
     private void Awake()
     {
         characterController = GetComponent<CharacterController>();
-        CurrentHealth = maxHealth;
-        if (gameplayCamera == null)
+        health = GetComponent<Health>();
+        if (gameplayCamera == null || !health.IsAlive || Time.timeScale == 0f)
             gameplayCamera = Camera.main;
     }
 
@@ -49,14 +55,18 @@ public sealed class PlayerController : MonoBehaviour
         Vector2 input = movement != null ? movement.ReadValue<Vector2>() : Vector2.zero;
         Vector3 right = Vector3.ProjectOnPlane(gameplayCamera.transform.right, Vector3.up).normalized;
         Vector3 forward = Vector3.Cross(right, Vector3.up);
-        Vector3 direction = Vector3.ClampMagnitude(right * input.x + forward * input.y, 1f);
+        MoveDirection = Vector3.ClampMagnitude(right * input.x + forward * input.y, 1f);
 
         if (characterController.isGrounded && verticalSpeed < 0f)
             verticalSpeed = 0f;
 
         verticalSpeed += Physics.gravity.y * Time.deltaTime;
-        Vector3 velocity = direction * moveSpeed + Vector3.up * verticalSpeed;
-        characterController.Move(velocity * Time.deltaTime);
+        float dashTime = Mathf.Min(dashRemaining, Time.deltaTime);
+        dashRemaining -= dashTime;
+        Vector3 displacement = dashDirection * (dashSpeed * dashTime)
+            + MoveDirection * (moveSpeed * (Time.deltaTime - dashTime))
+            + Vector3.up * (verticalSpeed * Time.deltaTime);
+        characterController.Move(displacement);
 
         if (Mouse.current == null)
             return;
@@ -71,9 +81,21 @@ public sealed class PlayerController : MonoBehaviour
         }
     }
 
+    public bool TryDash(float distance, float duration)
+    {
+        if (!health.IsAlive || dashRemaining > 0f || distance <= 0f || duration <= 0f)
+            return false;
+
+        dashDirection = MoveDirection.sqrMagnitude > 0.001f ? MoveDirection.normalized : transform.forward;
+        dashSpeed = distance / duration;
+        dashRemaining = duration;
+        health.GrantInvulnerability(duration);
+        return true;
+    }
+
     private void OnGUI()
     {
         if (showControls)
-            GUI.Label(new Rect(16f, 16f, 360f, 24f), "WASD: Move    Mouse: Aim");
+            GUI.Label(new Rect(16f, 16f, 500f, 24f), "WASD: Move    Mouse: Aim    LMB: Fire    Q: Dash    E/R: Area Attack");
     }
 }
