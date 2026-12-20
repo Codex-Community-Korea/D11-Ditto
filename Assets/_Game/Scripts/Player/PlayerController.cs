@@ -24,6 +24,7 @@ public sealed class PlayerController : MonoBehaviour
     public Vector3 MoveDirection { get; private set; }
     public float MaxHealth => health.MaxHealth;
     public float CurrentHealth => health.CurrentHealth;
+    internal Camera GameplayCamera => gameplayCamera;
 
     private void Awake()
     {
@@ -71,7 +72,7 @@ public sealed class PlayerController : MonoBehaviour
         if (Mouse.current == null)
             return;
 
-        Ray ray = gameplayCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
+        Ray ray = CameraFollow.AimRay(gameplayCamera, Mouse.current.position.ReadValue());
         if (Physics.Raycast(ray, out RaycastHit hit, gameplayCamera.farClipPlane, groundLayers,
                 QueryTriggerInteraction.Ignore))
         {
@@ -96,6 +97,6 @@ public sealed class PlayerController : MonoBehaviour
     private void OnGUI()
     {
         if (showControls)
-            GUI.Label(new Rect(16f, 16f, 500f, 24f), "WASD: Move    Mouse: Aim    LMB: Fire    Q: Dash    E/R: Area Attack");
+            GUI.Label(new Rect(16f, 16f, 560f, 24f), "WASD Move   LMB Fire   RMB Select ally   F Hold + drag   Space Borrowed skill");
     }
 }

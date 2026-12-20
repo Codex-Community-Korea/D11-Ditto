@@ -22,6 +22,7 @@ public sealed class BorrowedSkillController : MonoBehaviour
     [SerializeField, Min(0f)] private float archerCooldown = 7f;
     [SerializeField, Min(0f)] private float meteorDamage = 60f;
     [SerializeField, Min(0.01f)] private float meteorWindup = 0.6f;
+    [SerializeField, Min(0f)] private float meteorShake = 0.2f;
     [SerializeField, Min(0f)] private float mageCooldown = 9f;
     [SerializeField, Min(0.01f)] private float shieldDuration = 2f;
     [SerializeField, Min(0f)] private float guardianCooldown = 10f;
@@ -122,7 +123,7 @@ public sealed class BorrowedSkillController : MonoBehaviour
             || (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()))
             return false;
 
-        Ray ray = gameplayCamera.ScreenPointToRay(pointer);
+        Ray ray = CameraFollow.AimRay(gameplayCamera, pointer);
         if (!Physics.Raycast(ray, out RaycastHit hit, gameplayCamera.farClipPlane, groundLayers,
                 QueryTriggerInteraction.Ignore))
             return false;
@@ -162,6 +163,8 @@ public sealed class BorrowedSkillController : MonoBehaviour
         yield return new WaitForSeconds(meteorWindup);
         combat.AttackArea(target, areaRadius, meteorDamage);
         AreaIndicator.Show(target, areaRadius, 0.25f, effectMaterial, color, 0.35f);
+        if (gameplayCamera != null && gameplayCamera.TryGetComponent(out CameraFollow follow))
+            follow.Shake(meteorShake, 0.22f);
     }
 
     private float RemainingCooldown(AllyDefinition.Role role)

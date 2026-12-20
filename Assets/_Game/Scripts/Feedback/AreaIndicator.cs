@@ -22,6 +22,7 @@ public static class AreaIndicator
         ring.positionCount = 40;
         MaterialPropertyBlock properties = new();
         properties.SetColor("_BaseColor", color);
+        properties.SetColor("_Color", color);
         ring.SetPropertyBlock(properties);
         for (int index = 0; index < ring.positionCount; index++)
         {

@@ -26,6 +26,11 @@ public sealed class DungeonManager : MonoBehaviour
     [SerializeField] private Health eliteTemplate;
     [SerializeField] private Health[] prisonTemplates;
     [SerializeField] private Material roomMaterial;
+    [SerializeField] private Color floorColor = new(0.17f, 0.24f, 0.31f);
+    [SerializeField] private Color wallColor = new(0.29f, 0.39f, 0.48f);
+    [SerializeField] private Color gateColor = new(0.15f, 0.7f, 0.88f);
+    [SerializeField, Min(0f)] private float roomLightIntensity = 0.7f;
+    [SerializeField] private Color roomLightColor = new(0.7f, 0.84f, 1f);
     [SerializeField] private LayerMask groundLayers;
     [SerializeField, Min(1f)] private float bossMaxHealth = 650f;
     [SerializeField] private Room[] rooms =
@@ -53,6 +58,15 @@ public sealed class DungeonManager : MonoBehaviour
 
     private void Start()
     {
+        GameObject player = party.Player.gameObject;
+        if (player.TryGetComponent(out PlayerCombat combat))
+        {
+            if (!player.TryGetComponent(out AugmentManager augments))
+                augments = player.AddComponent<AugmentManager>();
+
+            augments.Connect(this, combat.Commands);
+        }
+
         availablePrisons.AddRange(prisonTemplates);
         BuildRooms();
         EnterRoom(0);
@@ -132,6 +146,17 @@ public sealed class DungeonManager : MonoBehaviour
 
         Room room = rooms[index];
         Vector3 center = Vector3.forward * (index * RoomSize);
+        if (roomLightIntensity > 0f)
+        {
+            GameObject lamp = new("Room Light");
+            lamp.transform.SetParent(roomActors, false);
+            lamp.transform.position = center + Vector3.up * 5f;
+            Light light = lamp.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.range = RoomSize * 0.75f;
+            light.color = roomLightColor;
+            light.intensity = roomLightIntensity;
+        }
         if (room.boss)
         {
             boss = Spawn(eliteTemplate, center + new Vector3(0f, 1.35f, 3f));
@@ -198,9 +223,6 @@ public sealed class DungeonManager : MonoBehaviour
         gates = new GameObject[rooms.Length - 1];
         int groundLayer = LayerMask.NameToLayer("Ground");
         int wallLayer = LayerMask.NameToLayer("Wall");
-        Color floorColor = new(0.17f, 0.24f, 0.31f);
-        Color wallColor = new(0.29f, 0.39f, 0.48f);
-        Color gateColor = new(0.15f, 0.7f, 0.88f);
         Vector3 fullWall = new(RoomSize, WallHeight, 0.5f);
         Block("Entrance Wall", new Vector3(0f, WallHeight * 0.5f, -RoomSize * 0.5f),
             fullWall, wallLayer, wallColor);
@@ -241,9 +263,11 @@ public sealed class DungeonManager : MonoBehaviour
         if (layer >= 0)
             block.layer = layer;
         Renderer body = block.GetComponent<Renderer>();
-        body.sharedMaterial = roomMaterial;
+        if (roomMaterial != null)
+            body.sharedMaterial = roomMaterial;
         MaterialPropertyBlock properties = new();
         properties.SetColor("_BaseColor", color);
+        properties.SetColor("_Color", color);
         body.SetPropertyBlock(properties);
         return block;
     }
@@ -259,5 +283,15 @@ public sealed class DungeonManager : MonoBehaviour
         if (boss != null)
             status = $"WARDEN  {boss.CurrentHealth:0}/{boss.MaxHealth:0} HP";
         GUI.Label(new Rect(left + 14f, 44f, 188f, 26f), status);
+        if (boss != null)
+        {
+            Color previous = GUI.color;
+            GUI.color = new Color(0.23f, 0.12f, 0.12f);
+            GUI.DrawTexture(new Rect(left + 14f, 69f, 174f, 5f), Texture2D.whiteTexture);
+            GUI.color = new Color(0.98f, 0.36f, 0.27f);
+            GUI.DrawTexture(new Rect(left + 14f, 69f, 174f * Mathf.Clamp01(boss.CurrentHealth / boss.MaxHealth), 5f),
+                Texture2D.whiteTexture);
+            GUI.color = previous;
+        }
     }
 }

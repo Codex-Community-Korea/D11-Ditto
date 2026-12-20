@@ -20,6 +20,7 @@ public sealed class Health : MonoBehaviour
     public bool IsAlive => CurrentHealth > 0f;
     public static IReadOnlyList<Health> ActiveTargets => activeTargets;
     public event Action<Health> Died;
+    public static event Action<Health, float> Damaged;
 
     private void Awake()
     {
@@ -93,7 +94,10 @@ public sealed class Health : MonoBehaviour
             shield -= absorbed;
             amount -= absorbed;
         }
-        CurrentHealth = Mathf.Max(0f, CurrentHealth - amount);
+        float lostHealth = Mathf.Min(CurrentHealth, amount);
+        CurrentHealth -= lostHealth;
+        if (lostHealth > 0f)
+            Damaged?.Invoke(this, lostHealth);
         if (!IsAlive)
             Died?.Invoke(this);
 

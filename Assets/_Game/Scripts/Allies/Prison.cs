@@ -17,6 +17,7 @@ public sealed class Prison : MonoBehaviour
             MaterialPropertyBlock properties = new();
             body.GetPropertyBlock(properties);
             properties.SetColor("_BaseColor", ally.color * 0.6f);
+            properties.SetColor("_Color", ally.color * 0.6f);
             body.SetPropertyBlock(properties);
         }
     }

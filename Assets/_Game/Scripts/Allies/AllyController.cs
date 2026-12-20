@@ -7,13 +7,14 @@ public sealed class AllyController : MonoBehaviour
     private AllyDefinition definition;
     private CharacterController motor;
     private Health health;
+    private AugmentManager augments;
     private Renderer body;
     private Material projectileMaterial;
     private MaterialPropertyBlock properties;
     private Health target;
     private int slot;
     private float nextSearch;
-    private float nextAttack;
+    private float attackTimeRemaining;
     private float verticalSpeed;
     private float rescueTime;
     private float speedBoostUntil;
@@ -39,6 +40,7 @@ public sealed class AllyController : MonoBehaviour
         projectileMaterial = material;
         motor = GetComponent<CharacterController>();
         health = GetComponent<Health>();
+        augments = owner.PlayerHealth.GetComponent<AugmentManager>();
         body = GetComponent<Renderer>();
         properties = new MaterialPropertyBlock();
         health.Initialize(Team.Allies, data.maxHealth);
@@ -79,6 +81,9 @@ public sealed class AllyController : MonoBehaviour
     {
         if (Time.deltaTime <= 0f)
             return;
+
+        if (attackTimeRemaining > 0f)
+            attackTimeRemaining -= Time.deltaTime * (augments != null ? augments.AllyAttackFrequency : 1f);
 
         Vector3 playerPosition = party.Player.position;
         if (!health.IsAlive)
@@ -134,7 +139,7 @@ public sealed class AllyController : MonoBehaviour
             if (aim.sqrMagnitude <= definition.attackRange * definition.attackRange)
             {
                 Face(aim);
-                if (Time.time >= nextAttack)
+                if (attackTimeRemaining <= 0f)
                     Attack(aim);
                 Move(Vector3.zero);
                 return;
@@ -177,17 +182,18 @@ public sealed class AllyController : MonoBehaviour
 
     private void Attack(Vector3 aim)
     {
+        float damage = definition.damage * (augments != null ? augments.AllyDamageMultiplier : 1f);
         if (definition.ranged)
         {
             if (aim.sqrMagnitude > 0.001f)
                 Projectile.Spawn(health, transform.position, aim, projectileMaterial,
-                    definition.damage, 18f, definition.attackRange);
+                    damage, 18f, definition.attackRange);
         }
         else
         {
-            target.TryDamage(definition.damage, Team.Allies);
+            target.TryDamage(damage, Team.Allies);
         }
-        nextAttack = Time.time + definition.attackInterval;
+        attackTimeRemaining = definition.attackInterval;
     }
 
     private float MovementSpeed => definition.moveSpeed * (Time.time < speedBoostUntil ? speedMultiplier : 1f);

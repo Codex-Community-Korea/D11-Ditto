@@ -8,19 +8,61 @@ public sealed class CameraFollow : MonoBehaviour
     [SerializeField, Min(0.01f)] private float smoothTime = 0.15f;
 
     private Vector3 velocity;
+    private Vector3 followPosition;
+    private float shakeUntil;
+    private float shakeDuration;
+    private float shakeStrength;
+
+    private void Awake()
+    {
+        if (TryGetComponent<Camera>(out _) && !TryGetComponent<HitFeedback>(out _))
+            gameObject.AddComponent<HitFeedback>();
+    }
 
     private void OnEnable()
     {
         transform.rotation = Quaternion.Euler(rotation);
         if (target != null)
             transform.position = target.position + offset;
+        followPosition = transform.position;
+        shakeUntil = 0f;
         velocity = Vector3.zero;
     }
 
     private void LateUpdate()
     {
         if (target != null)
-            transform.position = Vector3.SmoothDamp(transform.position, target.position + offset,
+            followPosition = Vector3.SmoothDamp(followPosition, target.position + offset,
                 ref velocity, smoothTime);
+
+        float remaining = shakeUntil - Time.time;
+        Vector2 shake = remaining > 0f && Time.timeScale > 0f
+            ? new Vector2(Mathf.Sin(Time.time * 87f), Mathf.Sin(Time.time * 113f))
+                * (shakeStrength * remaining / shakeDuration)
+            : Vector2.zero;
+        transform.position = followPosition + transform.right * shake.x + transform.up * shake.y;
+    }
+
+    public static Ray AimRay(Camera camera, Vector2 pointer)
+    {
+        Ray ray = camera.ScreenPointToRay(pointer);
+        if (camera.TryGetComponent(out CameraFollow follow) && follow.isActiveAndEnabled)
+            ray.origin += follow.followPosition - camera.transform.position;
+        return ray;
+    }
+
+    public void Shake(float strength, float duration)
+    {
+        if (!isActiveAndEnabled || strength <= 0f || duration <= 0f)
+            return;
+
+        float remainingStrength = shakeUntil > Time.time
+            ? shakeStrength * (shakeUntil - Time.time) / shakeDuration : 0f;
+        if (strength < remainingStrength)
+            return;
+
+        shakeStrength = strength;
+        shakeDuration = duration;
+        shakeUntil = Time.time + duration;
     }
 }

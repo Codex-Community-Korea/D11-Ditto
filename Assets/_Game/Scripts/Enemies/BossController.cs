@@ -11,12 +11,14 @@ public sealed class BossController : MonoBehaviour
     [SerializeField, Min(0f)] private float slamDamage = 25f;
     [SerializeField, Min(0.01f)] private float strikeWindup = 1.2f;
     [SerializeField, Min(0f)] private float strikeDamage = 30f;
+    [SerializeField, Min(0f)] private float impactShake = 0.2f;
 
     private readonly List<Health> affected = new();
     private CharacterController motor;
     private Health health;
     private Health player;
     private Material effectMaterial;
+    private CameraFollow cameraFollow;
     private LayerMask groundLayers;
     private float verticalSpeed;
     private bool strikeAtPlayer;
@@ -30,6 +32,8 @@ public sealed class BossController : MonoBehaviour
         player = playerHealth;
         effectMaterial = material;
         groundLayers = ground;
+        if (playerHealth.TryGetComponent(out PlayerController controller) && controller.GameplayCamera != null)
+            cameraFollow = controller.GameplayCamera.GetComponent<CameraFollow>();
     }
 
     private void Awake()
@@ -124,6 +128,8 @@ public sealed class BossController : MonoBehaviour
         float damage = strikeAtPlayer ? strikeDamage : slamDamage;
         strikeAtPlayer = !strikeAtPlayer;
         AreaIndicator.Show(impactCenter, radius, 0.25f, effectMaterial, new Color(1f, 0.55f, 0.18f), 0.35f);
+        if (cameraFollow != null)
+            cameraFollow.Shake(impactShake, 0.24f);
 
         affected.Clear();
         foreach (Health candidate in Health.ActiveTargets)

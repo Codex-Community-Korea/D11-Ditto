@@ -14,6 +14,7 @@ public sealed class CommandController : MonoBehaviour
     [SerializeField] private LayerMask groundLayers;
     [SerializeField] private LayerMask wallLayers;
     [SerializeField] private Material markerMaterial;
+    [SerializeField] private AudioClip commandSound;
     [SerializeField, Min(1f)] private float deadZone = 45f;
     [SerializeField, Min(0f)] private float cooldown = 3f;
     [SerializeField, Min(0f)] private float wallClearance = 1.15f;
@@ -33,6 +34,7 @@ public sealed class CommandController : MonoBehaviour
     public bool IsOpen { get; private set; }
     public bool BlocksCombatInput { get; private set; }
     public event Action<AllyController> BorrowRequested;
+    public event Action<SquadCommand, Vector3> CommandSucceeded;
 
     private void Update()
     {
@@ -74,7 +76,7 @@ public sealed class CommandController : MonoBehaviour
 
     private bool TryReadGround(Vector2 pointer, out Vector3 position)
     {
-        Ray ray = gameplayCamera.ScreenPointToRay(pointer);
+        Ray ray = CameraFollow.AimRay(gameplayCamera, pointer);
         if (Physics.Raycast(ray, out RaycastHit hit, gameplayCamera.farClipPlane, groundLayers,
                 QueryTriggerInteraction.Ignore)
             && !Physics.CheckSphere(hit.point + Vector3.up * 0.4f, wallClearance, wallLayers,
@@ -141,6 +143,9 @@ public sealed class CommandController : MonoBehaviour
         feedback = null;
         readyAt = Time.time + cooldown;
         ShowMarker(command, location);
+        if (commandSound != null)
+            AudioSource.PlayClipAtPoint(commandSound, location);
+        CommandSucceeded?.Invoke(command, location);
     }
 
     private Vector3 GroundBelow(Vector3 position)
@@ -177,6 +182,7 @@ public sealed class CommandController : MonoBehaviour
 
         MaterialPropertyBlock properties = new();
         properties.SetColor("_BaseColor", CommandColor(command));
+        properties.SetColor("_Color", CommandColor(command));
         marker.SetPropertyBlock(properties);
         marker.enabled = true;
     }
