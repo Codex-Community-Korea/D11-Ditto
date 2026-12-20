@@ -10,10 +10,19 @@ public sealed class GameManager : MonoBehaviour
     [SerializeField] private CommandController commands;
     [SerializeField, Min(0.01f)] private float titleFadeDuration = 0.75f;
 
+    private const float LogoFade = 0.45f;
+    private const float LogoHold = 1f;
+    private const float LogoSpan = LogoHold + LogoFade * 2f;
+    private const float LogoGap = 0.15f;
+    private const float TableauStart = LogoSpan * 2f + LogoGap;
+    private const float TableauFade = 0.55f;
     private static GameManager current;
     private static bool skipTitleOnRestart;
-    private Texture2D titleImage;
+    private Texture2D teamLogo;
+    private Texture2D dungeonLogo;
     private GUIStyle titlePrompt;
+    private float titleStartedAt = -1f;
+    private bool tableauPrepared;
     private bool titleFading;
     private float titleFadeStartedAt;
     private OpeningCutscene opening;
@@ -24,10 +33,14 @@ public sealed class GameManager : MonoBehaviour
 
     private void Awake()
     {
-        if (!skipTitleOnRestart)
-            titleImage = Resources.Load<Texture2D>("DungeonTitleScreen");
+        bool showTitle = !skipTitleOnRestart;
         skipTitleOnRestart = false;
-        SetState(titleImage != null ? RunState.Title : RunState.Playing);
+        if (showTitle)
+        {
+            teamLogo = Resources.Load<Texture2D>("TeamDittoLogo");
+            dungeonLogo = Resources.Load<Texture2D>("DungeonAssembleLogo");
+        }
+        SetState(showTitle ? RunState.Title : RunState.Playing);
     }
 
     private void OnEnable()
@@ -49,23 +62,7 @@ public sealed class GameManager : MonoBehaviour
         Keyboard keyboard = Keyboard.current;
         if (State == RunState.Title)
         {
-            if (titleFading && Time.unscaledTime - titleFadeStartedAt >= titleFadeDuration)
-            {
-                if (opening != null && opening.IsPrepared)
-                {
-                    opening.Begin();
-                    SetState(RunState.Opening);
-                }
-                else
-                    SetState(RunState.Playing);
-            }
-            else if (!titleFading && keyboard != null && keyboard.anyKey.wasPressedThisFrame)
-            {
-                titleFading = true;
-                titleFadeStartedAt = Time.unscaledTime;
-                if (opening != null)
-                    opening.Prepare();
-            }
+            UpdateTitle(keyboard);
             return;
         }
         if (State == RunState.Opening)
@@ -99,6 +96,39 @@ public sealed class GameManager : MonoBehaviour
             SetState(RunState.Playing);
         else if (State == RunState.Playing && (commands == null || !commands.BlocksCombatInput))
             SetState(RunState.Paused);
+    }
+
+    private void UpdateTitle(Keyboard keyboard)
+    {
+        float now = Time.unscaledTime;
+        if (titleStartedAt < 0f)
+            titleStartedAt = now;
+        float elapsed = now - titleStartedAt;
+        if (!tableauPrepared && elapsed >= TableauStart - LogoFade)
+        {
+            tableauPrepared = true;
+            if (opening != null)
+                opening.Prepare();
+        }
+        if (opening != null && opening.IsPrepared)
+            opening.UpdateTitleTableau(Mathf.Max(0f, elapsed - TableauStart));
+
+        if (titleFading && now - titleFadeStartedAt >= titleFadeDuration)
+        {
+            if (opening != null && opening.IsPrepared)
+            {
+                opening.Begin();
+                SetState(RunState.Opening);
+            }
+            else
+                SetState(RunState.Playing);
+            return;
+        }
+        if (!titleFading && elapsed >= TableauStart + TableauFade && keyboard != null && keyboard.anyKey.wasPressedThisFrame)
+        {
+            titleFading = true;
+            titleFadeStartedAt = now;
+        }
     }
 
     internal void SetOpening(OpeningCutscene cutscene)
@@ -173,27 +203,49 @@ public sealed class GameManager : MonoBehaviour
 
     private void DrawTitle()
     {
-        float opacity = titleFading
-            ? 1f - Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - titleFadeStartedAt) / titleFadeDuration)
-            : 1f;
         Rect screen = new(0f, 0f, Screen.width, Screen.height);
-        float scale = Mathf.Min(screen.width / titleImage.width, screen.height / titleImage.height);
-        Vector2 size = new(titleImage.width * scale, titleImage.height * scale);
-        Rect artwork = new(screen.center - size * 0.5f, size);
+        float elapsed = titleStartedAt < 0f ? 0f : Time.unscaledTime - titleStartedAt;
         Color previous = GUI.color;
-        GUI.color = new Color(1f, 1f, 1f, opacity);
-        GUI.DrawTexture(screen, Texture2D.blackTexture);
-        GUI.DrawTexture(artwork, titleImage);
-
-        titlePrompt ??= new GUIStyle(GUI.skin.label)
+        if (elapsed < TableauStart)
         {
-            alignment = TextAnchor.MiddleCenter,
-            fontStyle = FontStyle.Bold
-        };
-        titlePrompt.normal.textColor = Color.white;
-        titlePrompt.fontSize = Mathf.Clamp(Mathf.RoundToInt(size.y * 0.028f), 14, 30);
-        Rect prompt = new(artwork.x, artwork.yMax - size.y * 0.12f, size.x, size.y * 0.08f);
-        GUI.Label(prompt, "PRESS ANY KEY TO START", titlePrompt);
+            GUI.color = Color.white;
+            GUI.DrawTexture(screen, Texture2D.blackTexture);
+            DrawLogo(screen, teamLogo, elapsed);
+            DrawLogo(screen, dungeonLogo, elapsed - LogoSpan - LogoGap);
+        }
+        else
+        {
+            float reveal = Mathf.SmoothStep(0f, 1f, (elapsed - TableauStart) / TableauFade);
+            float cover = titleFading
+                ? Mathf.SmoothStep(0f, 1f, (Time.unscaledTime - titleFadeStartedAt) / titleFadeDuration)
+                : 1f - reveal;
+            float backgroundOpacity = opening != null && opening.IsPrepared ? cover : 1f;
+            GUI.color = new Color(1f, 1f, 1f, backgroundOpacity);
+            GUI.DrawTexture(screen, Texture2D.blackTexture);
+
+            titlePrompt ??= new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold
+            };
+            titlePrompt.fontSize = Mathf.Clamp(Mathf.RoundToInt(screen.height * 0.029f), 14, 32);
+            GUI.color = new Color(1f, 1f, 1f, reveal * (1f - cover));
+            Rect prompt = new(0f, screen.height * 0.86f, screen.width, screen.height * 0.085f);
+            titlePrompt.normal.textColor = Color.black;
+            GUI.Label(new Rect(prompt.x + 1f, prompt.y + 2f, prompt.width, prompt.height), "PRESS ANY KEY TO START", titlePrompt);
+            titlePrompt.normal.textColor = Color.white;
+            GUI.Label(prompt, "PRESS ANY KEY TO START", titlePrompt);
+        }
         GUI.color = previous;
+    }
+
+    private static void DrawLogo(Rect screen, Texture2D logo, float elapsed)
+    {
+        if (logo == null || elapsed <= 0f || elapsed >= LogoSpan)
+            return;
+
+        float opacity = Mathf.SmoothStep(0f, 1f, Mathf.Min(elapsed, LogoSpan - elapsed) / LogoFade);
+        GUI.color = new Color(1f, 1f, 1f, opacity);
+        GUI.DrawTexture(screen, logo, ScaleMode.ScaleToFit);
     }
 }

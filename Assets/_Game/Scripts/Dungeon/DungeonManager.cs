@@ -114,7 +114,7 @@ public sealed partial class DungeonManager : MonoBehaviour
         if (game.State == GameManager.RunState.Title && player.TryGetComponent(out PlayerController playerController))
         {
             OpeningCutscene cutscene = game.gameObject.AddComponent<OpeningCutscene>();
-            cutscene.Initialize(playerController, party, roster, floorTile, stoneWall, wallTorch, roomMaterial);
+            cutscene.Initialize(playerController, party, roster, floorTile, stoneWall, wallTorch, cellGrate, roomMaterial);
             game.SetOpening(cutscene);
         }
         allyNavigation = gameObject.AddComponent<NavMeshSurface>();

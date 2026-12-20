@@ -22,6 +22,8 @@ public sealed class OpeningCutscene : MonoBehaviour
         public Transform tile;
         public Vector3 ground;
         public OpeningTrapEffects.TrapBurst effects;
+        public Transform titleCage;
+        public Vector3 titleAnchor;
     }
 
     private readonly List<Trap> traps = new(8);
@@ -31,6 +33,7 @@ public sealed class OpeningCutscene : MonoBehaviour
     private GameObject floorPrefab;
     private GameObject wallPrefab;
     private GameObject torchPrefab;
+    private GameObject cagePrefab;
     private Material stoneMaterial;
     private Transform stage;
     private OpeningTrapEffects trapEffects;
@@ -49,7 +52,7 @@ public sealed class OpeningCutscene : MonoBehaviour
     public bool IsPrepared => stage != null;
 
     internal void Initialize(PlayerController controller, PartyManager squad, IReadOnlyList<AllyDefinition> allies,
-        GameObject floor, GameObject wall, GameObject torch, Material material)
+        GameObject floor, GameObject wall, GameObject torch, GameObject cage, Material material)
     {
         player = controller;
         party = squad;
@@ -57,6 +60,7 @@ public sealed class OpeningCutscene : MonoBehaviour
         floorPrefab = floor;
         wallPrefab = wall;
         torchPrefab = torch;
+        cagePrefab = cage;
         stoneMaterial = material;
     }
 
@@ -91,13 +95,17 @@ public sealed class OpeningCutscene : MonoBehaviour
             Vector3 ground = TileCenter(row, column);
             Transform actor = CreateActor(ally.visualPrefab, party.GetIdleClip(ally.visualPrefab),
                 ally.rightHand, ally.leftHand, stage);
-            actor.SetLocalPositionAndRotation(ground, FrontFacing);
+            Transform titleCage = BuildTitleCage(i);
+            actor.SetParent(titleCage, false);
+            actor.SetLocalPositionAndRotation(Vector3.zero, FrontFacing);
             traps.Add(new Trap
             {
                 actor = actor,
                 tile = AddFloorTile(ground),
                 ground = ground,
-                effects = trapEffects.CreateBurst(StageOrigin + ground)
+                effects = trapEffects.CreateBurst(StageOrigin + ground),
+                titleCage = titleCage,
+                titleAnchor = titleCage.localPosition
             });
         }
 
@@ -117,13 +125,37 @@ public sealed class OpeningCutscene : MonoBehaviour
             follow.enabled = false;
         view.orthographic = false;
         view.backgroundColor = PitTint;
-        UpdateCamera(0f, 0f);
+        UpdateTitleTableau(0f);
+    }
+
+    internal void UpdateTitleTableau(float elapsed)
+    {
+        for (int i = 0; i < traps.Count; i++)
+        {
+            Trap trap = traps[i];
+            float phase = elapsed * 1.45f + i * 1.13f;
+            float inward = trap.titleAnchor.x < 0f ? -10f : 10f;
+            trap.titleCage.SetLocalPositionAndRotation(
+                trap.titleAnchor + Vector3.up * (Mathf.Sin(phase) * 0.20f),
+                Quaternion.Euler(Mathf.Sin(phase * 0.7f) * 4f, inward + Mathf.Sin(phase) * 6f, Mathf.Cos(phase) * 4f));
+        }
+        view.fieldOfView = Mathf.Clamp(44f * Mathf.Max(1f, 1.48f / view.aspect), 44f, 75f);
+        view.transform.position = StageOrigin + new Vector3(Mathf.Sin(elapsed * 0.28f) * 0.23f, 3.1f, -12.4f);
+        view.transform.LookAt(StageOrigin + new Vector3(0f, 2.28f, 0.55f));
     }
 
     internal void Begin()
     {
+        foreach (Trap trap in traps)
+        {
+            trap.actor.SetParent(stage, false);
+            trap.actor.SetLocalPositionAndRotation(trap.ground, FrontFacing);
+            trap.titleCage.gameObject.SetActive(false);
+            Destroy(trap.titleCage.gameObject);
+        }
         startedAt = Time.unscaledTime;
-        fade = 0f;
+        UpdateCamera(0f, 0f);
+        fade = 1f;
     }
 
     internal bool Advance()
@@ -137,7 +169,9 @@ public sealed class OpeningCutscene : MonoBehaviour
             return fade > 0f;
         }
 
-        fade = Mathf.SmoothStep(0f, 1f, (elapsed - FadeStart) / FadeDuration);
+        fade = elapsed < FadeDuration
+            ? 1f - Mathf.SmoothStep(0f, 1f, elapsed / FadeDuration)
+            : Mathf.SmoothStep(0f, 1f, (elapsed - FadeStart) / FadeDuration);
         float shake = 0f;
         for (int i = 0; i < traps.Count; i++)
         {
@@ -170,6 +204,41 @@ public sealed class OpeningCutscene : MonoBehaviour
         lead.localRotation = Quaternion.Euler(0f, 180f - 180f * turn, 0f);
         UpdateCamera(elapsed, shake);
         return true;
+    }
+
+    private Transform BuildTitleCage(int index)
+    {
+        int column = index % 4;
+        bool upper = index >= 4;
+        float side = column < 2 ? -1f : 1f;
+        bool outer = column == 0 || column == 3;
+        float x = side * (outer ? 4.48f : 2.18f);
+        Transform cage = new GameObject("Floating Title Cage").transform;
+        cage.SetParent(stage, false);
+        cage.localPosition = new Vector3(x, (upper ? 2.72f : 0.48f) + (outer ? 0.12f : 0f),
+            upper ? 2.65f : (outer ? 0.15f : 0.76f));
+        const float halfWidth = 0.96f;
+        const float height = 2.42f;
+
+        for (int face = 0; face < 4; face++)
+        {
+            Transform panel = new GameObject("Cage Grate").transform;
+            panel.SetParent(cage, false);
+            Quaternion rotation = Quaternion.Euler(0f, face * 90f, 0f);
+            panel.SetLocalPositionAndRotation(rotation * Vector3.forward * halfWidth, rotation);
+            Vector3 panelSize = new(halfWidth * 2f, height, 0.16f);
+            if (cagePrefab != null && DungeonManager.AddFittedVisual(cagePrefab, panel,
+                    Vector3.up * (height * 0.5f), panelSize, floor: false, standUpright: true))
+                continue;
+
+            for (int bar = -2; bar <= 2; bar++)
+                AddStone(null, new Vector3(bar * 0.39f, height * 0.5f, 0f),
+                    new Vector3(0.07f, height, 0.07f), Quaternion.identity, panel);
+        }
+        Vector3 cap = new(2.04f, 0.13f, 2.04f);
+        AddStone(floorPrefab, Vector3.down * 0.065f, cap, Quaternion.identity, cage);
+        AddStone(floorPrefab, Vector3.up * (height + 0.065f), cap, Quaternion.identity, cage);
+        return cage;
     }
 
     private void UpdateCamera(float elapsed, float shake)
