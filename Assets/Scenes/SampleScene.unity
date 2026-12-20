@@ -180,7 +180,7 @@ Camera:
     height: 1
   near clip plane: 0.08
   far clip plane: 60
-  field of view: 65
+  field of view: 58
   orthographic: 0
   orthographic size: 8
   m_Depth: -1
@@ -206,8 +206,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.10452846, y: 0, z: 0, w: 0.9945219}
-  m_LocalPosition: {x: 0.65, y: 2.35, z: -8.4}
+  m_LocalRotation: {x: 0.3007058, y: 0, z: 0, w: 0.953717}
+  m_LocalPosition: {x: 0, y: 8.3, z: -14.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -931,8 +931,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   target: {fileID: 1101}
-  offset: {x: 0.65, y: 1.35, z: -3.4}
-  rotation: {x: 12, y: 0, z: 0}
+  offset: {x: 0, y: 7.3, z: -9.5}
+  rotation: {x: 35, y: 0, z: 0}
   obstructionLayers:
     serializedVersion: 2
     m_Bits: 512
@@ -1894,6 +1894,7 @@ MonoBehaviour:
   dungeonDoor: {fileID: 5721723476799238222, guid: 4adae8232505e0e45b64cc3b61e9d9e1, type: 3}
   wallTorch: {fileID: 510141063021254879, guid: 7a937ee5bc40ba142a195e3a41fa7258, type: 3}
   ceilingTile: {fileID: 4580446331104520154, guid: 9f2ed2ef64d0a59419c4791d6ddda859, type: 3}
+  showCeiling: 0
   cellGrate: {fileID: 1652918237898053684, guid: 41996a6ea1c51594381fbbe2d45b1187, type: 3}
   groundLayers:
     serializedVersion: 2

@@ -34,6 +34,7 @@ public sealed class DungeonManager : MonoBehaviour
     [SerializeField] private GameObject dungeonDoor;
     [SerializeField] private GameObject wallTorch;
     [SerializeField] private GameObject ceilingTile;
+    [SerializeField] private bool showCeiling = true;
     [SerializeField] private GameObject cellGrate;
     [SerializeField] private Color floorColor = new(0.17f, 0.24f, 0.31f);
     [SerializeField] private Color wallColor = new(0.29f, 0.39f, 0.48f);
@@ -314,7 +315,7 @@ public sealed class DungeonManager : MonoBehaviour
             float z = index * RoomSize;
             Block($"Room {index + 1} Floor", new Vector3(0f, -0.25f, z),
                 new Vector3(RoomSize, 0.5f, RoomSize), groundLayer, floorColor);
-            if (ceilingTile != null)
+            if (showCeiling && ceilingTile != null)
                 Block($"Room {index + 1} Ceiling", new Vector3(0f, WallHeight + 0.15f, z),
                     new Vector3(RoomSize, 0.3f, RoomSize), wallLayer, wallColor, ceiling: true);
             Block("West Wall", new Vector3(-RoomSize * 0.5f, WallHeight * 0.5f, z),
