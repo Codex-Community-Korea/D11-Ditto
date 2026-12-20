@@ -42,6 +42,9 @@ public sealed class PartyManager : MonoBehaviour
     public float DefendRadius => defendRadius;
     public float DefendDamageMultiplier => defendDamageMultiplier;
 
+    internal AnimationClip GetIdleClip(GameObject visual)
+        => visual.name == "Barbarian_Large" ? largeIdleClip : mediumIdleClip;
+
     public bool TryRecruit(AllyDefinition definition, Vector3 position)
     {
         if (members.Count >= Capacity || definition == null || playerHealth == null)
@@ -62,7 +65,7 @@ public sealed class PartyManager : MonoBehaviour
             visual.transform.SetLocalPositionAndRotation(Vector3.down, Quaternion.identity);
             CharacterEquipment.Attach(visual, definition.rightHand, definition.leftHand);
             bool usesLargeRig = definition.visualPrefab.name == "Barbarian_Large";
-            CharacterLocomotion.Attach(visual, usesLargeRig ? largeIdleClip : mediumIdleClip,
+            CharacterLocomotion.Attach(visual, GetIdleClip(definition.visualPrefab),
                 usesLargeRig ? largeRunClip : mediumRunClip);
             member.GetComponent<Renderer>().enabled = false;
         }

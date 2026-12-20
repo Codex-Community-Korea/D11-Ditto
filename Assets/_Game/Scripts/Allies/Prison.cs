@@ -8,6 +8,14 @@ public sealed class Prison : MonoBehaviour
 
     private Health health;
     private bool broken;
+    private Vector3? releasePosition;
+
+    public AllyDefinition Ally => ally;
+
+    public void SetReleasePosition(Vector3 position)
+    {
+        releasePosition = position;
+    }
 
     private void Awake()
     {
@@ -40,6 +48,6 @@ public sealed class Prison : MonoBehaviour
         broken = true;
         gameObject.SetActive(false);
         if (party != null)
-            party.TryRecruit(ally, transform.position);
+            party.TryRecruit(ally, releasePosition ?? transform.position);
     }
 }

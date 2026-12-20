@@ -178,10 +178,10 @@ Camera:
     y: 0
     width: 1
     height: 1
-  near clip plane: 0.3
-  far clip plane: 1000
-  field of view: 60
-  orthographic: 1
+  near clip plane: 0.08
+  far clip plane: 60
+  field of view: 65
+  orthographic: 0
   orthographic size: 8
   m_Depth: -1
   m_CullingMask:
@@ -206,8 +206,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.3255682, y: 0, z: 0, w: 0.9455186}
-  m_LocalPosition: {x: 0, y: 13, z: -20.36}
+  m_LocalRotation: {x: 0.10452846, y: 0, z: 0, w: 0.9945219}
+  m_LocalPosition: {x: 0.65, y: 2.35, z: -8.4}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -524,6 +524,9 @@ MonoBehaviour:
   groundLayers:
     serializedVersion: 2
     m_Bits: 256
+  aimObstructionLayers:
+    serializedVersion: 2
+    m_Bits: 512
   moveSpeed: 6
   showControls: 1
 --- !u!1 &1110
@@ -928,8 +931,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   target: {fileID: 1101}
-  offset: {x: 0, y: 12, z: -15.36}
-  rotation: {x: 38, y: 0, z: 0}
+  offset: {x: 0.65, y: 1.35, z: -3.4}
+  rotation: {x: 12, y: 0, z: 0}
+  obstructionLayers:
+    serializedVersion: 2
+    m_Bits: 512
+  collisionRadius: 0.22
   smoothTime: 0.15
 --- !u!114 &1106
 MonoBehaviour:
@@ -1413,6 +1420,7 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Barbarian_Large
+    description: Great axe bruiser. Borrow Whirlwind.
     visualPrefab: {fileID: 919132149155446097, guid: 6c74da68d933635479c15f613f05e064, type: 3}
     rightHand: {fileID: 919132149155446097, guid: e1e7ce17e1c9eba439a467cc7546abcc, type: 3}
     role: 0
@@ -1521,6 +1529,7 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Ranger
+    description: Longbow scout. Borrow Arrow Rain.
     visualPrefab: {fileID: 919132149155446097, guid: 93dcf3e1d678002459f1bc4d482228d5, type: 3}
     leftHand: {fileID: 919132149155446097, guid: 510a70b6f0153c24a9cca4be3d9b5c8d, type: 3}
     role: 1
@@ -1629,6 +1638,7 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Mage
+    description: Arcane caster. Borrow Meteor.
     visualPrefab: {fileID: 919132149155446097, guid: 3dcb7923871a02e4288f8c602d3ab3f3, type: 3}
     rightHand: {fileID: 919132149155446097, guid: 513bc70d3ef780943a201812e5d0aa8a, type: 3}
     role: 2
@@ -1737,6 +1747,7 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Knight
+    description: Shield defender. Borrow Invulnerability.
     visualPrefab: {fileID: 919132149155446097, guid: 3b727a3386c29f948bf89db4481e7615, type: 3}
     leftHand: {fileID: 919132149155446097, guid: b2288bf90ea962f43a92815407511622, type: 3}
     rightHand: {fileID: 919132149155446097, guid: c85b70d5b9e5dda4d91f7d8ad5b574db, type: 3}
@@ -1878,17 +1889,23 @@ MonoBehaviour:
   - {fileID: 1365}
   - {fileID: 1375}
   roomMaterial: {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  floorTile: {fileID: 7564636611156017616, guid: e7a79a14190d3d34f93236ba7164d734, type: 3}
+  stoneWall: {fileID: 1159351990771520630, guid: 91ad7bf144749b04ab484a680630a040, type: 3}
+  dungeonDoor: {fileID: 5721723476799238222, guid: 4adae8232505e0e45b64cc3b61e9d9e1, type: 3}
+  wallTorch: {fileID: 510141063021254879, guid: 7a937ee5bc40ba142a195e3a41fa7258, type: 3}
+  ceilingTile: {fileID: 4580446331104520154, guid: 9f2ed2ef64d0a59419c4791d6ddda859, type: 3}
+  cellGrate: {fileID: 1652918237898053684, guid: 41996a6ea1c51594381fbbe2d45b1187, type: 3}
   groundLayers:
     serializedVersion: 2
     m_Bits: 256
   bossMaxHealth: 650
   rooms:
   - {melee: 2, ranged: 0, elite: 0, prison: 1, augment: 0, boss: 0}
-  - {melee: 5, ranged: 0, elite: 0, prison: 1, augment: 1, boss: 0}
-  - {melee: 4, ranged: 3, elite: 0, prison: 1, extraPrisons: 1, augment: 1, boss: 0}
-  - {melee: 8, ranged: 3, elite: 0, prison: 1, augment: 1, boss: 0}
-  - {melee: 4, ranged: 0, elite: 1, prison: 1, extraPrisons: 1, augment: 1, boss: 0}
-  - {melee: 0, ranged: 0, elite: 0, prison: 1, augment: 1, boss: 0}
+  - {melee: 5, ranged: 0, elite: 0, prison: 0, augment: 1, boss: 0}
+  - {melee: 4, ranged: 3, elite: 0, prison: 1, augment: 1, boss: 0}
+  - {melee: 8, ranged: 3, elite: 0, prison: 0, augment: 1, boss: 0}
+  - {melee: 4, ranged: 0, elite: 1, prison: 1, augment: 1, boss: 0}
+  - {melee: 0, ranged: 0, elite: 0, prison: 0, augment: 1, boss: 0}
   - {melee: 0, ranged: 0, elite: 0, prison: 0, augment: 0, boss: 1}
 --- !u!1 &1340
 GameObject:
@@ -1988,6 +2005,7 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Rogue
+    description: Dagger fighter. Borrow Whirlwind.
     visualPrefab: {fileID: 919132149155446097, guid: 3b8f5787a40dcce478ccdb12dd03cb94, type: 3}
     rightHand: {fileID: 919132149155446097, guid: 8fd15d63933e32d4ba35255c389be30b, type: 3}
     role: 0
@@ -2096,6 +2114,7 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Rogue_Hooded
+    description: Crossbow scout. Borrow Arrow Rain.
     visualPrefab: {fileID: 919132149155446097, guid: 33d96bc0fbb547a40b435e4c6da868c3, type: 3}
     rightHand: {fileID: 919132149155446097, guid: 5eeb7e2139a58434db5d65ee7437739a, type: 3}
     role: 1
@@ -2204,6 +2223,7 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Druid
+    description: Staff caster. Borrow Meteor.
     visualPrefab: {fileID: 919132149155446097, guid: 95bff2ae58cd81f4a8c72e949ec3ef60, type: 3}
     rightHand: {fileID: 919132149155446097, guid: ba8a51aaf645ead45a1d3543f7fffd00, type: 3}
     role: 2
@@ -2312,6 +2332,7 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Engineer
+    description: Shotgun specialist. Borrow Arrow Rain.
     visualPrefab: {fileID: 919132149155446097, guid: 6836de3d369291043832cd011ae12520, type: 3}
     rightHand: {fileID: 919132149155446097, guid: 2734cc8646d803147828c92943cb0905, type: 3}
     role: 3

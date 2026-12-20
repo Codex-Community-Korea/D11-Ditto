@@ -7,6 +7,7 @@ public sealed class AllyDefinition
     public enum Role { Sword, Archer, Mage, Guardian }
 
     public string displayName = "Sword";
+    [TextArea] public string description;
     public Role role;
     public GameObject visualPrefab;
     public GameObject rightHand;

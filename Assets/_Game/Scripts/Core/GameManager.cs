@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 public sealed class GameManager : MonoBehaviour
 {
-    public enum RunState { Playing, Paused, AugmentSelection, Won, Lost }
+    public enum RunState { Playing, Paused, AugmentSelection, Won, Lost, Roster }
 
     [SerializeField] private Health player;
     [SerializeField] private CommandController commands;
@@ -29,8 +29,27 @@ public sealed class GameManager : MonoBehaviour
 
     private void Update()
     {
-        if (Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame)
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard == null)
             return;
+
+        if (keyboard.tabKey.wasPressedThisFrame)
+        {
+            if (State == RunState.Roster)
+                SetState(RunState.Playing);
+            else if (State == RunState.Playing && (commands == null || !commands.BlocksCombatInput))
+                SetState(RunState.Roster);
+            return;
+        }
+
+        if (!keyboard.escapeKey.wasPressedThisFrame)
+            return;
+
+        if (State == RunState.Roster)
+        {
+            SetState(RunState.Playing);
+            return;
+        }
 
         if (State == RunState.Paused)
             SetState(RunState.Playing);
@@ -73,7 +92,7 @@ public sealed class GameManager : MonoBehaviour
 
     private void OnGUI()
     {
-        if (State == RunState.Playing || State == RunState.AugmentSelection)
+        if (State == RunState.Playing || State == RunState.AugmentSelection || State == RunState.Roster)
             return;
 
         Rect panel = new((Screen.width - 260f) * 0.5f, (Screen.height - 138f) * 0.5f, 260f, 138f);

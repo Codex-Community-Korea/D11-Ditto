@@ -9,6 +9,7 @@ public sealed class PlayerController : MonoBehaviour
     [SerializeField] private Camera gameplayCamera;
     [SerializeField] private InputActionAsset inputActions;
     [SerializeField] private LayerMask groundLayers;
+    [SerializeField] private LayerMask aimObstructionLayers;
     [SerializeField] private GameObject visualPrefab;
     [SerializeField] private GameObject rightHand;
     [SerializeField] private AnimationClip idleClip;
@@ -64,7 +65,7 @@ public sealed class PlayerController : MonoBehaviour
 
     private void Update()
     {
-        if (gameplayCamera == null)
+        if (gameplayCamera == null || Time.timeScale == 0f)
             return;
 
         Vector2 input = movement != null ? movement.ReadValue<Vector2>() : Vector2.zero;
@@ -87,13 +88,12 @@ public sealed class PlayerController : MonoBehaviour
             return;
 
         Ray ray = CameraFollow.AimRay(gameplayCamera, Mouse.current.position.ReadValue());
-        if (Physics.Raycast(ray, out RaycastHit hit, gameplayCamera.farClipPlane, groundLayers,
-                QueryTriggerInteraction.Ignore))
-        {
-            Vector3 aim = Vector3.ProjectOnPlane(hit.point - transform.position, Vector3.up);
-            if (aim.sqrMagnitude > 0.001f)
-                transform.rotation = Quaternion.LookRotation(aim);
-        }
+        int aimLayers = groundLayers.value | aimObstructionLayers.value;
+        Vector3 aim = Physics.Raycast(ray, out RaycastHit hit, gameplayCamera.farClipPlane, aimLayers,
+            QueryTriggerInteraction.Ignore) ? hit.point - transform.position : ray.direction;
+        aim.y = 0f;
+        if (aim.sqrMagnitude > 0.001f)
+            transform.rotation = Quaternion.LookRotation(aim);
     }
 
     public bool TryDash(float distance, float duration)
