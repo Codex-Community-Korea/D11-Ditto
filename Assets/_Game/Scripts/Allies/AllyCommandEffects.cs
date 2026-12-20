@@ -90,7 +90,7 @@ public static class AllyCommandEffects
         CollectEnemies(targets, source, center, radius);
         foreach (Health target in targets)
         {
-            if (target.TryDamage(damage, source.Team) && knockback && target.IsAlive
+            if (target.TryDamage(damage, source, source.Team) && knockback && target.IsAlive
                 && target.TryGetComponent(out CharacterController motor) && motor.enabled)
             {
                 Vector3 direction = target.transform.position - center;

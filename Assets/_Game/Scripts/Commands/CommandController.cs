@@ -23,8 +23,6 @@ public sealed class CommandController : MonoBehaviour
     private Vector3 groundPosition;
     private bool validGround;
     private float readyAt;
-    private float feedbackUntil;
-    private string feedback;
     private SquadCommand hovered;
     private string markerLabel;
     private Vector3 markerPosition;
@@ -51,7 +49,7 @@ public sealed class CommandController : MonoBehaviour
         }
 
         Vector2 pointer = mouse.position.ReadValue();
-        if (!IsOpen && keyboard.fKey.wasPressedThisFrame && !party.IsPointerOverHud(pointer)
+        if (!IsOpen && keyboard.gKey.wasPressedThisFrame && !party.IsPointerOverHud(pointer)
             && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
         {
             IsOpen = true;
@@ -66,7 +64,7 @@ public sealed class CommandController : MonoBehaviour
         hovered = ReadDirection(pointer - pressPosition);
         if (keyboard.escapeKey.wasPressedThisFrame)
             IsOpen = false;
-        else if (keyboard.fKey.wasReleasedThisFrame || !keyboard.fKey.isPressed)
+        else if (keyboard.gKey.wasReleasedThisFrame || !keyboard.gKey.isPressed)
         {
             IsOpen = false;
             if (hovered != SquadCommand.Follow)
@@ -117,13 +115,8 @@ public sealed class CommandController : MonoBehaviour
 
     private void Execute(SquadCommand command)
     {
-        string blocked = GetBlockReason(command);
-        if (blocked != null)
-        {
-            feedback = blocked;
-            feedbackUntil = Time.time + 1.2f;
+        if (GetBlockReason(command) != null)
             return;
-        }
 
         Vector3 location = groundPosition;
         if (command == SquadCommand.Borrow)
@@ -140,7 +133,6 @@ public sealed class CommandController : MonoBehaviour
                 location = GroundBelow(party.Player.position);
         }
 
-        feedback = null;
         readyAt = Time.time + cooldown;
         ShowMarker(command, location);
         if (commandSound != null)
@@ -189,11 +181,8 @@ public sealed class CommandController : MonoBehaviour
 
     private void OnGUI()
     {
-        string cooldownText = Time.time < readyAt ? $"{readyAt - Time.time:0.0}s" : "Ready";
-        string status = Time.time < feedbackUntil && feedback != null ? $"    {feedback}" : "";
-        AllyController target = party.CommandTarget;
-        string recipient = target != null ? $"{target.RescueNumber} {target.DisplayName}" : "Squad";
-        GUI.Label(new Rect(16f, 64f, 560f, 24f), $"F {recipient} · {cooldownText}{status}    1–{PartyManager.Capacity} Ally    0 Squad");
+        if (GameManager.HidesGameplayHud)
+            return;
 
         if (marker != null && marker.enabled)
         {

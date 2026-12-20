@@ -18,7 +18,7 @@ public sealed class PartyManager : MonoBehaviour
     [SerializeField] private AnimationClip largeIdleClip;
     [SerializeField] private AnimationClip largeRunClip;
     [SerializeField, Min(0f)] private float formationRadius = 2.5f;
-    [SerializeField, Min(0f)] private float leashRadius = 7f;
+    [SerializeField, Min(0f)] private float leashRadius = 12f;
     [SerializeField, Min(0f)] private float rescueRadius = 2f;
     [SerializeField, Min(0.01f)] private float rescueDuration = 2f;
     [SerializeField, Min(0.01f)] private float chargeRadius = 7f;
@@ -26,6 +26,7 @@ public sealed class PartyManager : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float defendDamageMultiplier = 0.7f;
 
     private readonly List<AllyController> members = new(Capacity);
+    private readonly HashSet<AllyDefinition> recruited = new();
 
     public Transform Player => playerHealth.transform;
     public Health PlayerHealth => playerHealth;
@@ -41,9 +42,31 @@ public sealed class PartyManager : MonoBehaviour
     public float ChargeRadius => chargeRadius;
     public float DefendRadius => defendRadius;
     public float DefendDamageMultiplier => defendDamageMultiplier;
+    internal int NavigationVersion { get; private set; }
+
+    internal void RefreshNavigation()
+    {
+        NavigationVersion++;
+    }
 
     internal AnimationClip GetIdleClip(GameObject visual)
         => visual.name == "Barbarian_Large" ? largeIdleClip : mediumIdleClip;
+
+    internal bool HasRecruited(AllyDefinition ally) => recruited.Contains(ally);
+
+    internal void RemoveMember(AllyController ally)
+    {
+        if (ally == null || !members.Remove(ally))
+            return;
+
+        if (Selected == ally)
+            Selected = null;
+        if (CommandTarget == ally)
+            CommandTarget = null;
+        ally.gameObject.SetActive(false);
+        Destroy(ally.gameObject);
+        RefreshSelection();
+    }
 
     public bool TryRecruit(AllyDefinition definition, Vector3 position)
     {
@@ -59,20 +82,24 @@ public sealed class PartyManager : MonoBehaviour
         Destroy(meshCollider);
         if (allyMaterial != null)
             member.GetComponent<Renderer>().sharedMaterial = allyMaterial;
+        Transform weapon = null;
         if (definition.visualPrefab != null)
         {
             GameObject visual = Instantiate(definition.visualPrefab, member.transform, false);
+            foreach (Collider collider in visual.GetComponentsInChildren<Collider>(true))
+                collider.enabled = false;
             visual.transform.SetLocalPositionAndRotation(Vector3.down, Quaternion.identity);
-            CharacterEquipment.Attach(visual, definition.rightHand, definition.leftHand);
+            weapon = CharacterEquipment.Attach(visual, definition.rightHand, definition.leftHand);
             bool usesLargeRig = definition.visualPrefab.name == "Barbarian_Large";
             CharacterLocomotion.Attach(visual, GetIdleClip(definition.visualPrefab),
-                usesLargeRig ? largeRunClip : mediumRunClip);
+                usesLargeRig ? largeRunClip : mediumRunClip, definition.attackClip, definition.aimClip);
             member.GetComponent<Renderer>().enabled = false;
         }
 
         AllyController ally = member.AddComponent<AllyController>();
-        ally.Initialize(this, definition, members.Count, allyMaterial);
+        ally.Initialize(this, definition, members.Count, allyMaterial, weapon);
         members.Add(ally);
+        recruited.Add(definition);
         member.SetActive(true);
         ally.ApplyCommand(CurrentCommand, CommandPosition);
         IgnorePartyCollisions(ally);
@@ -112,16 +139,22 @@ public sealed class PartyManager : MonoBehaviour
         }
     }
 
-    public void RegroupAt(Vector3 position)
+    public void RegroupAt(Vector3 position, Quaternion orientation)
     {
         CurrentCommand = SquadCommand.Follow;
         CommandPosition = position;
+        int wallLayers = LayerMask.GetMask("Wall");
         for (int index = 0; index < members.Count; index++)
         {
             AllyController member = members[index];
             Vector3 offset = new(index % 2 == 0 ? -1.25f : 1.25f, 0f, 0.45f + index / 2 * 1.2f);
             member.Motor.enabled = false;
-            member.transform.position = position + offset;
+            Vector3 regroup = position + orientation * offset;
+            if (CharacterWallClearance.Overlaps(member.Motor, regroup, wallLayers))
+                regroup = position + orientation * Vector3.Project(offset, Vector3.forward);
+            if (CharacterWallClearance.Overlaps(member.Motor, regroup, wallLayers))
+                regroup = position;
+            member.transform.position = regroup;
             member.Motor.enabled = member.Health.IsAlive;
             member.ApplyCommand(SquadCommand.Follow, position);
         }
@@ -181,7 +214,8 @@ public sealed class PartyManager : MonoBehaviour
         }
 
         Mouse mouse = Mouse.current;
-        if (mouse == null || !mouse.rightButton.wasPressedThisFrame)
+        CameraFollow orbitCamera = gameplayCamera != null ? gameplayCamera.GetComponent<CameraFollow>() : null;
+        if (mouse == null || (orbitCamera != null ? !orbitCamera.SelectClicked : !mouse.rightButton.wasPressedThisFrame))
             return;
 
         Vector2 screenPosition = mouse.position.ReadValue();
@@ -218,6 +252,9 @@ public sealed class PartyManager : MonoBehaviour
 
     private void OnGUI()
     {
+        if (GameManager.HidesGameplayHud)
+            return;
+
         for (int index = 0; index < members.Count; index++)
         {
             AllyController ally = members[index];
@@ -257,7 +294,10 @@ public sealed class PartyManager : MonoBehaviour
     private Rect CardRect(int index)
     {
         float width = Mathf.Min(CardWidth, (Screen.width - (Capacity + 1) * CardGap) / Capacity);
-        return new Rect(CardGap + index * (width + CardGap), Screen.height - CardHeight - CardGap, width, CardHeight);
+        float skillBarHeight = playerHealth != null && playerHealth.TryGetComponent(out PlayerSkillBar skillBar)
+            && skillBar.isActiveAndEnabled ? PlayerSkillBar.ReservedHeight : 0f;
+        return new Rect(CardGap + index * (width + CardGap), Screen.height - CardHeight - CardGap - skillBarHeight,
+            width, CardHeight);
     }
 
     private static void Fill(Rect area, Color color)

@@ -3,23 +3,29 @@ using UnityEngine;
 [RequireComponent(typeof(Health))]
 public sealed class Prison : MonoBehaviour
 {
-    [SerializeField] private PartyManager party;
     [SerializeField] private AllyDefinition ally = new();
 
-    private Health health;
-    private bool broken;
+    private bool opened;
     private Vector3? releasePosition;
+    private Transform captiveVisual;
+    private float doorWidth;
+    private Vector3 hinge;
+    private float openedAt;
+    private float openAngle;
+    private const float OpenDuration = 0.35f;
 
     public AllyDefinition Ally => ally;
 
-    public void SetReleasePosition(Vector3 position)
+    public void ConfigureCaptive(AllyDefinition definition, Vector3 position, Transform visual, float width)
     {
+        ally = definition;
         releasePosition = position;
+        captiveVisual = visual;
+        doorWidth = width;
     }
 
     private void Awake()
     {
-        health = GetComponent<Health>();
         if (TryGetComponent(out Renderer body))
         {
             MaterialPropertyBlock properties = new();
@@ -30,24 +36,36 @@ public sealed class Prison : MonoBehaviour
         }
     }
 
-    private void OnEnable()
+    internal bool CanOpenFrom(Vector3 playerPosition, float range)
     {
-        health.Died += ReleaseAlly;
+        Vector3 local = transform.InverseTransformPoint(playerPosition);
+        float sideDistance = Mathf.Max(0f, Mathf.Abs(local.x) - doorWidth * 0.5f);
+        return !opened && local.z <= 0f && local.z * local.z + sideDistance * sideDistance <= range * range;
     }
 
-    private void OnDisable()
+    internal bool TryOpen(PartyManager party)
     {
-        health.Died -= ReleaseAlly;
+        if (opened || party == null || !party.TryRecruit(ally, releasePosition ?? transform.position))
+            return false;
+
+        opened = true;
+        openedAt = Time.time;
+        hinge = transform.TransformPoint(Vector3.left * (doorWidth * 0.5f));
+        if (captiveVisual != null)
+            captiveVisual.gameObject.SetActive(false);
+        foreach (Collider blocker in GetComponentsInChildren<Collider>())
+            blocker.enabled = false;
+        GetComponent<Health>().enabled = false;
+        return true;
     }
 
-    private void ReleaseAlly(Health source)
+    private void Update()
     {
-        if (broken)
+        if (!opened || openAngle <= -90f)
             return;
 
-        broken = true;
-        gameObject.SetActive(false);
-        if (party != null)
-            party.TryRecruit(ally, releasePosition ?? transform.position);
+        float angle = Mathf.SmoothStep(0f, -90f, (Time.time - openedAt) / OpenDuration);
+        transform.RotateAround(hinge, Vector3.up, angle - openAngle);
+        openAngle = angle;
     }
 }

@@ -4,34 +4,30 @@ using UnityEngine;
 public sealed class AllyRosterCards : MonoBehaviour
 {
     private const int PreviewLayer = 30;
-    private static readonly Color LockedBackground = new(0.75f, 0.75f, 0.75f);
-    private static readonly Color OpenBackground = new(0.17f, 0.22f, 0.28f);
+    private const float UnrollDuration = 0.45f;
+    private static readonly Rect ScrollUv = new(0.04f, 0.25f, 0.92f, 0.45f);
     private IReadOnlyList<AllyDefinition> roster;
-    private HashSet<AllyDefinition> encountered;
     private readonly RenderTexture[] pictures = new RenderTexture[PartyManager.Capacity];
-    private readonly bool[] revealed = new bool[PartyManager.Capacity];
+    private readonly float[] revealStartedAt = new float[PartyManager.Capacity];
     private GameManager game;
     private PartyManager party;
     private Camera previewCamera;
-    private Material silhouette;
-    private float openedAt;
+    private Texture2D parchment;
+    private Texture2D sealedScroll;
+    private Font cardFont;
+    private GUIStyle cardLabel;
+    private GUIStyle cardDescription;
     private bool wasOpen;
 
-    public void Initialize(GameManager owner, PartyManager squad, IReadOnlyList<AllyDefinition> cards,
-        HashSet<AllyDefinition> discovered, Material material)
+    public void Initialize(GameManager owner, PartyManager squad, IReadOnlyList<AllyDefinition> cards)
     {
         game = owner;
         party = squad;
         roster = cards;
-        encountered = discovered;
-        if (material != null)
-        {
-            silhouette = new Material(material.shader);
-            silhouette.SetColor("_BaseColor", Color.black);
-            silhouette.SetColor("_Color", Color.black);
-            silhouette.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
-            silhouette.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
-        }
+        parchment = Resources.Load<Texture2D>("AllyRosterParchment");
+        sealedScroll = Resources.Load<Texture2D>("AllyRosterScroll");
+        for (int i = 0; i < revealStartedAt.Length; i++)
+            revealStartedAt[i] = -1f;
     }
 
     private void LateUpdate()
@@ -39,18 +35,19 @@ public sealed class AllyRosterCards : MonoBehaviour
         bool open = game != null && game.State == GameManager.RunState.Roster;
         if (open && !wasOpen)
         {
-            openedAt = Time.unscaledTime;
             for (int i = 0; i < Mathf.Min(roster.Count, pictures.Length); i++)
             {
-                bool showFace = encountered.Contains(roster[i]);
-                if (pictures[i] == null || revealed[i] != showFace)
-                    RenderCard(i, showFace);
+                if (revealStartedAt[i] >= 0f || !party.HasRecruited(roster[i]))
+                    continue;
+
+                RenderCard(i);
+                revealStartedAt[i] = Time.unscaledTime;
             }
         }
         wasOpen = open;
     }
 
-    private void RenderCard(int index, bool showFace)
+    private void RenderCard(int index)
     {
         AllyDefinition ally = roster[index];
         if (ally.visualPrefab == null)
@@ -87,26 +84,16 @@ public sealed class AllyRosterCards : MonoBehaviour
         {
             Bounds bounds = renderers[0].bounds;
             foreach (Renderer renderer in renderers)
-            {
                 bounds.Encapsulate(renderer.bounds);
-                if (!showFace && silhouette != null)
-                {
-                    Material[] materials = renderer.sharedMaterials;
-                    for (int i = 0; i < materials.Length; i++)
-                        materials[i] = silhouette;
-                    renderer.sharedMaterials = materials;
-                }
-            }
 
             Quaternion angle = Quaternion.Euler(8f, 0f, 0f);
             previewCamera.transform.SetPositionAndRotation(bounds.center - angle * Vector3.forward * 6f, angle);
             previewCamera.orthographicSize = Mathf.Max(bounds.extents.x, bounds.extents.y + bounds.extents.z * 0.15f) * 1.15f;
-            previewCamera.backgroundColor = showFace ? OpenBackground : LockedBackground;
-            pictures[index] ??= new RenderTexture(192, 192, 24);
+            previewCamera.backgroundColor = Color.clear;
+            pictures[index] = new RenderTexture(192, 192, 24, RenderTextureFormat.ARGB32);
             previewCamera.targetTexture = pictures[index];
             previewCamera.Render();
             previewCamera.targetTexture = null;
-            revealed[index] = showFace;
         }
 
         model.SetActive(false);
@@ -118,36 +105,110 @@ public sealed class AllyRosterCards : MonoBehaviour
         if (game == null || game.State != GameManager.RunState.Roster)
             return;
 
-        Paint(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.04f, 0.05f, 0.07f, 0.97f));
-        const float gap = 10f;
-        float width = Mathf.Min(190f, (Screen.width - gap * 5f) / 4f);
-        float height = Mathf.Min(210f, (Screen.height - 92f) / 2f);
-        float left = (Screen.width - (width * 4f + gap * 3f)) * 0.5f;
+        Paint(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0.04f, 0.05f, 0.07f, 0.72f));
+        const float gap = 12f;
+        const float cardAspect = 1.35f;
+        float width = Mathf.Min(280f, (Screen.width * 0.92f - gap * 3f) / 4f,
+            (Screen.height * 0.9f - gap) * 0.5f * cardAspect);
+        if (width <= 0f)
+            return;
+
+        float height = width / cardAspect;
+        float gridWidth = width * 4f + gap * 3f;
+        float left = (Screen.width - gridWidth) * 0.5f;
         float top = (Screen.height - (height * 2f + gap)) * 0.5f;
-        GUI.Label(new Rect(left, top - 35f, width * 4f, 28f), "COMPANIONS    /    TAB or ESC to close");
+
+        if (cardLabel == null)
+        {
+            cardFont = Font.CreateDynamicFontFromOSFont(
+                new[] { "Noto Serif KR", "Noto Serif CJK KR", "Batang", "AppleMyungjo", "Malgun Gothic" }, 16);
+            cardLabel = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            if (cardFont != null)
+                cardLabel.font = cardFont;
+            cardLabel.normal.textColor = new Color(0.24f, 0.12f, 0.06f);
+            cardDescription = new GUIStyle(cardLabel)
+            {
+                alignment = TextAnchor.UpperCenter,
+                fontStyle = FontStyle.Normal,
+                wordWrap = true
+            };
+        }
+        cardLabel.fontSize = Mathf.Clamp(Mathf.RoundToInt(width * 0.065f), 10, 17);
+        cardDescription.fontSize = Mathf.Clamp(Mathf.RoundToInt(width * 0.05f), 9, 13);
+
         for (int i = 0; i < pictures.Length; i++)
         {
-            Rect face = new(left + (i % 4) * (width + gap), top + (i / 4) * (height + gap), width, height);
-            bool unlocked = i < roster.Count && encountered.Contains(roster[i]);
-            float flip = unlocked ? Mathf.Clamp01((Time.unscaledTime - openedAt) * 4f) : 1f;
-            Rect card = face;
-            card.width *= Mathf.Max(0.04f, Mathf.Abs(Mathf.Cos(flip * Mathf.PI)));
-            card.x = face.center.x - card.width * 0.5f;
-            bool visible = unlocked && flip >= 0.5f;
-            Paint(card, visible ? new Color(0.12f, 0.17f, 0.22f) : new Color(0.26f, 0.26f, 0.26f));
-            if (pictures[i] != null && card.width > 8f && (!unlocked || visible))
-                GUI.DrawTexture(new Rect(card.x + 4f, card.y + 4f, card.width - 8f, height - 64f),
-                    pictures[i], ScaleMode.ScaleToFit);
-            if (!visible)
+            Rect card = new(left + (i % 4) * (width + gap), top + (i / 4) * (height + gap), width, height);
+            if (revealStartedAt[i] < 0f)
+            {
+                DrawSealedScroll(card.center, height, 1f);
+                continue;
+            }
+
+            float progress = Mathf.Clamp01((Time.unscaledTime - revealStartedAt[i]) / UnrollDuration);
+            float spread = Mathf.SmoothStep(0f, 1f, progress);
+            if (parchment != null && spread > 0f)
+            {
+                float paperWidth = width * spread;
+                GUI.DrawTexture(new Rect(card.center.x - paperWidth * 0.5f, card.y, paperWidth, height),
+                    parchment, ScaleMode.StretchToFill, true);
+            }
+
+            if (progress < 1f)
+            {
+                Vector2 edge = card.center + Vector2.right * (width * 0.38f * spread);
+                DrawSealedScroll(edge, height, 1f - spread);
+            }
+
+            if (progress <= 0.6f)
                 continue;
 
-            AllyDefinition ally = roster[i];
-            if (card.width <= 18f)
-                continue;
-            GUI.Label(new Rect(card.x + 9f, card.yMax - 58f, card.width - 18f, 22f), ally.displayName);
-            GUI.Label(new Rect(card.x + 9f, card.yMax - 36f, card.width - 18f, 34f),
-                ally.description, new GUIStyle(GUI.skin.label) { wordWrap = true });
+            Color previous = GUI.color;
+            GUI.color = new Color(previous.r, previous.g, previous.b, previous.a * Mathf.InverseLerp(0.6f, 1f, progress));
+            if (pictures[i] != null)
+                GUI.DrawTexture(new Rect(card.x + width * 0.08f, card.y + height * 0.05f,
+                    width * 0.84f, height * 0.45f), pictures[i], ScaleMode.ScaleToFit, true);
+
+            var (name, description) = GetCardText(roster[i]);
+            GUI.Label(new Rect(card.x + width * 0.08f, card.y + height * 0.50f, width * 0.84f, height * 0.13f),
+                name, cardLabel);
+            GUI.Label(new Rect(card.x + width * 0.08f, card.y + height * 0.63f, width * 0.84f, height * 0.32f),
+                description, cardDescription);
+            GUI.color = previous;
         }
+    }
+
+    private static (string Name, string Description) GetCardText(AllyDefinition ally)
+    {
+        return ally.displayName switch
+        {
+            "Barbarian_Large" => ("아버지", "체력이 매우 높다. 한 번에 적 하나를 느리지만 강하게 공격한다."),
+            "Knight" => ("기사", "명령 지점에 도착하면 주변 적을 1초간 도발하고, 자신은 1초간 무적이 된다."),
+            "Druid" => ("숲의 정령", "적에게 약한 광역 피해를 주고, 실제로 입힌 피해만큼 플레이어를 회복시킨다."),
+            "Engineer" => ("엔지니어", "공학 기술을 응집한 총을 쓴다. 발사 속도는 보통이지만 한 발 한 발이 강하다."),
+            "Rogue" => ("암살자", "카드를 사용하는 암살자이다. 주변에 카드를 소환해 적들을 섬멸한다."),
+            "Rogue_Hooded" => ("로빈후드", "석궁을 사용하는 영웅이다. 한 발의 데미지는 약하나 여러발을 연사한다는 장점이 있다."),
+            "Ranger" => ("명사수", "적을 관통하는 화살을 빠르게 쏜다."),
+            "Mage" => ("마법사", "전방 45° 부채꼴로 마력탄 세 발을 쏜다. 각 마력탄이 터지며 광역 피해를 준다."),
+            _ => (ally.displayName, ally.description)
+        };
+    }
+
+    private void DrawSealedScroll(Vector2 center, float height, float opacity)
+    {
+        if (sealedScroll == null)
+            return;
+
+        float length = height * 0.93f;
+        float thickness = length * sealedScroll.height * ScrollUv.height / (sealedScroll.width * ScrollUv.width);
+        Rect scroll = new(center.x - length * 0.5f, center.y - thickness * 0.5f, length, thickness);
+        Matrix4x4 previousMatrix = GUI.matrix;
+        Color previousColor = GUI.color;
+        GUIUtility.RotateAroundPivot(90f, center);
+        GUI.color = new Color(previousColor.r, previousColor.g, previousColor.b, previousColor.a * opacity);
+        GUI.DrawTextureWithTexCoords(scroll, sealedScroll, ScrollUv, true);
+        GUI.color = previousColor;
+        GUI.matrix = previousMatrix;
     }
 
     private static void Paint(Rect rect, Color color)
@@ -160,12 +221,13 @@ public sealed class AllyRosterCards : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (cardFont != null)
+            Destroy(cardFont);
+
         foreach (RenderTexture picture in pictures)
         {
             if (picture != null)
                 Destroy(picture);
         }
-        if (silhouette != null)
-            Destroy(silhouette);
     }
 }

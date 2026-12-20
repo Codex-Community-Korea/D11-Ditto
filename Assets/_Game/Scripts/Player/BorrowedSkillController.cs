@@ -12,6 +12,7 @@ public sealed class BorrowedSkillController : MonoBehaviour
     [SerializeField] private Camera gameplayCamera;
     [SerializeField] private LayerMask groundLayers;
     [SerializeField] private Material effectMaterial;
+    [SerializeField, Min(0.01f)] private float borrowedScale = 3f;
     [SerializeField, Min(0.01f)] private float castRange = 12f;
     [SerializeField, Min(0.01f)] private float areaRadius = 4f;
     [SerializeField, Min(0f)] private float swordDamage = 40f;
@@ -32,6 +33,7 @@ public sealed class BorrowedSkillController : MonoBehaviour
     private Health playerHealth;
 
     public AllyController Source { get; private set; }
+    private float BorrowedRadius => areaRadius * borrowedScale;
 
     private void Awake()
     {
@@ -59,8 +61,9 @@ public sealed class BorrowedSkillController : MonoBehaviour
 
     private void Update()
     {
+        Keyboard keyboard = Keyboard.current;
         if (Time.timeScale == 0f || !playerHealth.IsAlive || commands == null || commands.BlocksCombatInput
-            || Keyboard.current == null || !Keyboard.current.spaceKey.wasPressedThisFrame
+            || keyboard == null || (!keyboard.leftShiftKey.wasPressedThisFrame && !keyboard.rightShiftKey.wasPressedThisFrame)
             || Source == null || !Source.Health.IsAlive)
             return;
 
@@ -68,36 +71,47 @@ public sealed class BorrowedSkillController : MonoBehaviour
         if (RemainingCooldown(role) > 0f || !TryCast(role, Source.Color, out float cooldown))
             return;
 
-        readyAt[role] = Time.time + cooldown;
+        readyAt[role] = Time.time + cooldown * combat.CooldownMultiplier;
+    }
+
+    internal void ReduceActiveCooldowns(float multiplier)
+    {
+        foreach (AllyDefinition.Role role in System.Enum.GetValues(typeof(AllyDefinition.Role)))
+            if (readyAt.TryGetValue(role, out float readyTime))
+                readyAt[role] = AugmentManager.ScaleRemainingCooldown(readyTime, multiplier);
     }
 
     private bool TryCast(AllyDefinition.Role role, Color color, out float cooldown)
     {
         cooldown = 0f;
+        float damageMultiplier = combat.BorrowedDamageMultiplier;
         switch (role)
         {
             case AllyDefinition.Role.Sword:
-                combat.AttackArea(transform.position, areaRadius, swordDamage);
-                AreaIndicator.Show(PlayerGround(), areaRadius, 0.25f, effectMaterial, color, 0.25f);
+                combat.AttackArea(transform.position, BorrowedRadius, swordDamage * damageMultiplier);
+                AreaIndicator.Show(PlayerGround(), BorrowedRadius, 0.25f, effectMaterial, color, 0.25f);
+                CombatVfx.Play(Source.SkillVfx, PlayerGround(), transform.rotation, scale: borrowedScale);
                 cooldown = swordCooldown;
                 return true;
             case AllyDefinition.Role.Archer:
                 if (!TryGetGroundTarget(out Vector3 arrows))
                     return false;
 
-                StartCoroutine(ArrowRain(arrows, color));
+                StartCoroutine(ArrowRain(arrows, color, arrowDamage * damageMultiplier));
+                CombatVfx.Play(Source.SkillVfx, arrows, transform.rotation, scale: borrowedScale);
                 cooldown = archerCooldown;
                 return true;
             case AllyDefinition.Role.Mage:
                 if (!TryGetGroundTarget(out Vector3 meteor))
                     return false;
 
-                StartCoroutine(Meteor(meteor, color));
+                StartCoroutine(Meteor(meteor, color, Source.SkillVfx, meteorDamage * damageMultiplier));
                 cooldown = mageCooldown;
                 return true;
             case AllyDefinition.Role.Guardian:
                 playerHealth.GrantInvulnerability(shieldDuration);
-                AreaIndicator.Show(PlayerGround(), 0.85f, shieldDuration, effectMaterial, color, 0.24f, transform);
+                AreaIndicator.Show(PlayerGround(), 0.85f * borrowedScale, shieldDuration, effectMaterial, color, 0.24f, transform);
+                CombatVfx.Play(Source.SkillVfx, PlayerGround(), transform.rotation, transform, scale: borrowedScale);
                 cooldown = guardianCooldown;
                 return true;
             default:
@@ -145,24 +159,25 @@ public sealed class BorrowedSkillController : MonoBehaviour
         return true;
     }
 
-    private IEnumerator ArrowRain(Vector3 target, Color color)
+    private IEnumerator ArrowRain(Vector3 target, Color color, float damage)
     {
-        AreaIndicator.Show(target, areaRadius, arrowDuration, effectMaterial, color);
+        AreaIndicator.Show(target, BorrowedRadius, arrowDuration, effectMaterial, color);
         WaitForSeconds interval = new(arrowDuration / arrowTicks);
         for (int tick = 0; tick < arrowTicks; tick++)
         {
             yield return interval;
-            combat.AttackArea(target, areaRadius, arrowDamage);
-            AreaIndicator.Show(target, areaRadius * 0.8f, 0.15f, effectMaterial, color, 0.2f);
+            combat.AttackArea(target, BorrowedRadius, damage);
+            AreaIndicator.Show(target, BorrowedRadius * 0.8f, 0.15f, effectMaterial, color, 0.2f);
         }
     }
 
-    private IEnumerator Meteor(Vector3 target, Color color)
+    private IEnumerator Meteor(Vector3 target, Color color, GameObject vfx, float damage)
     {
-        AreaIndicator.Show(target, areaRadius, meteorWindup, effectMaterial, color);
+        AreaIndicator.Show(target, BorrowedRadius, meteorWindup, effectMaterial, color);
         yield return new WaitForSeconds(meteorWindup);
-        combat.AttackArea(target, areaRadius, meteorDamage);
-        AreaIndicator.Show(target, areaRadius, 0.25f, effectMaterial, color, 0.35f);
+        combat.AttackArea(target, BorrowedRadius, damage);
+        CombatVfx.Play(vfx, target, transform.rotation, scale: borrowedScale);
+        AreaIndicator.Show(target, BorrowedRadius, 0.25f, effectMaterial, color, 0.35f);
         if (gameplayCamera != null && gameplayCamera.TryGetComponent(out CameraFollow follow))
             follow.Shake(meteorShake, 0.22f);
     }
@@ -172,22 +187,23 @@ public sealed class BorrowedSkillController : MonoBehaviour
         return readyAt.TryGetValue(role, out float readyTime) ? Mathf.Max(0f, readyTime - Time.time) : 0f;
     }
 
-    private void OnGUI()
+    internal (float Remaining, float Duration) SkillTimer
     {
-        string label = "Space · Borrow a skill";
-        if (Source != null)
+        get
         {
-            string skill = Source.Role switch
+            if (Source == null)
+                return default;
+            AllyDefinition.Role role = Source.Role;
+            float cooldown = role switch
             {
-                AllyDefinition.Role.Sword => "Whirlwind",
-                AllyDefinition.Role.Archer => "Arrow Rain",
-                AllyDefinition.Role.Mage => "Meteor",
-                _ => "Invulnerability Shield"
+                AllyDefinition.Role.Sword => swordCooldown,
+                AllyDefinition.Role.Archer => archerCooldown,
+                AllyDefinition.Role.Mage => mageCooldown,
+                AllyDefinition.Role.Guardian => guardianCooldown,
+                _ => 0f
             };
-            float remaining = RemainingCooldown(Source.Role);
-            string status = !Source.Health.IsAlive ? "Source downed" : remaining > 0f ? $"{remaining:0.0}s" : "Ready";
-            label = $"Space · {skill}    {Source.RescueNumber} {Source.DisplayName}    {status}";
+            return (RemainingCooldown(role), cooldown * combat.CooldownMultiplier);
         }
-        GUI.Label(new Rect(16f, 88f, 570f, 24f), label);
     }
+
 }

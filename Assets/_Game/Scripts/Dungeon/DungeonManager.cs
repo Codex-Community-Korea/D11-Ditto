@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using Unity.AI.Navigation;
 using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.InputSystem;
 
-public sealed class DungeonManager : MonoBehaviour
+public sealed partial class DungeonManager : MonoBehaviour
 {
     [Serializable]
     private sealed class Room
@@ -27,7 +30,10 @@ public sealed class DungeonManager : MonoBehaviour
     [SerializeField] private Health meleeTemplate;
     [SerializeField] private Health rangedTemplate;
     [SerializeField] private Health eliteTemplate;
+    [SerializeField, Range(0f, 1f)] private float regularEnemyCountMultiplier = 0.7f;
+    [SerializeField, Min(1)] private int emptyRoomEnemyCount = 8;
     [SerializeField] private Health[] prisonTemplates;
+    [SerializeField, Min(0.1f)] private float prisonInteractionRange = 2f;
     [SerializeField] private Material roomMaterial;
     [SerializeField] private GameObject floorTile;
     [SerializeField] private GameObject stoneWall;
@@ -43,22 +49,25 @@ public sealed class DungeonManager : MonoBehaviour
     [SerializeField] private Color roomLightColor = new(0.7f, 0.84f, 1f);
     [SerializeField] private LayerMask groundLayers;
     [SerializeField, Min(1f)] private float bossMaxHealth = 650f;
+    [SerializeField, Min(1)] private int enemiesPerWave = 14;
+    [SerializeField, Min(1)] private int maxActiveEnemies = 26;
+    [SerializeField, Min(0.1f)] private float waveInterval = 3.5f;
     [SerializeField] private Room[] rooms =
     {
-        new() { melee = 2, prison = true },
-        new() { melee = 5, augment = true },
-        new() { melee = 4, ranged = 3, prison = true, augment = true },
-        new() { melee = 8, ranged = 3, augment = true },
-        new() { melee = 4, elite = 1, prison = true, augment = true },
+        new() { melee = 20, prison = true },
+        new() { melee = 32, ranged = 4, augment = true },
+        new() { melee = 37, ranged = 7, prison = true, augment = true },
+        new() { melee = 44, ranged = 10, augment = true },
+        new() { melee = 50, ranged = 12, elite = 2, prison = true, augment = true },
         new() { augment = true },
         new() { boss = true }
     };
 
     private readonly HashSet<Health> enemies = new();
     private readonly List<Health> availablePrisons = new();
-    private readonly HashSet<Health> activePrisons = new();
+    private readonly HashSet<Prison> activePrisons = new();
+    private Prison nearbyPrison;
     private readonly List<AllyDefinition> roster = new();
-    private readonly HashSet<AllyDefinition> encountered = new();
     private GameObject[] gates;
     private Transform roomActors;
     private Health boss;
@@ -66,6 +75,14 @@ public sealed class DungeonManager : MonoBehaviour
     private int prisonsSpawned;
     private bool awaitingAugment;
     private bool cleared;
+    private NavMeshSurface allyNavigation;
+    private bool navigationDirty;
+    private int pendingMelee;
+    private int pendingRanged;
+    private int pendingElite;
+    private int spawnCursor;
+    private float nextWaveAt;
+    private int PendingEnemies => pendingMelee + pendingRanged + pendingElite;
 
     public event Action<int> AugmentRequested;
 
@@ -77,7 +94,7 @@ public sealed class DungeonManager : MonoBehaviour
             if (!player.TryGetComponent(out AugmentManager augments))
                 augments = player.AddComponent<AugmentManager>();
 
-            augments.Connect(this, combat.Commands);
+            augments.Connect(this, combat.Commands, party);
         }
 
         if (prisonTemplates != null)
@@ -92,9 +109,30 @@ public sealed class DungeonManager : MonoBehaviour
                 }
             }
         }
-        game.gameObject.AddComponent<AllyRosterCards>().Initialize(game, party, roster, encountered, roomMaterial);
+        game.gameObject.AddComponent<AllyRosterCards>().Initialize(game, party, roster);
         BuildRooms();
+        if (game.State == GameManager.RunState.Title && player.TryGetComponent(out PlayerController playerController))
+        {
+            OpeningCutscene cutscene = game.gameObject.AddComponent<OpeningCutscene>();
+            cutscene.Initialize(playerController, party, roster, floorTile, stoneWall, wallTorch, roomMaterial);
+            game.SetOpening(cutscene);
+        }
+        allyNavigation = gameObject.AddComponent<NavMeshSurface>();
+        allyNavigation.collectObjects = CollectObjects.Children;
+        allyNavigation.layerMask = LayerMask.GetMask("Ground", "Wall");
+        allyNavigation.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
         EnterRoom(0);
+    }
+
+    private void LateUpdate()
+    {
+        if (!navigationDirty)
+            return;
+
+        navigationDirty = false;
+        Physics.SyncTransforms();
+        allyNavigation.BuildNavMesh();
+        party.RefreshNavigation();
     }
 
     private void Update()
@@ -102,17 +140,46 @@ public sealed class DungeonManager : MonoBehaviour
         if (game.State != GameManager.RunState.Playing)
             return;
 
-        if (!cleared && !awaitingAugment && enemies.Count == 0 && activePrisons.Count == 0)
-            ResolveRoom();
+        UpdatePrisonInteraction();
+        if (!cleared && !awaitingAugment)
+        {
+            if (PendingEnemies > 0 && enemies.Count < maxActiveEnemies && Time.time >= nextWaveAt)
+                SpawnWave();
+            if (PendingEnemies == 0 && enemies.Count == 0 && activePrisons.Count == 0)
+                ResolveRoom();
+        }
 
-        if (cleared && roomIndex + 1 < rooms.Length
-            && party.Player.position.z > roomIndex * RoomSize + RoomSize * 0.5f + 1.5f)
+        if (cleared && roomIndex + 1 < rooms.Length && HasEnteredRoom(roomIndex + 1, party.Player.position))
         {
             gates[roomIndex].SetActive(true);
             EnterRoom(roomIndex + 1);
             Vector3 position = party.Player.position;
             position.y = 1f;
-            party.RegroupAt(position);
+            party.RegroupAt(position, Quaternion.LookRotation(RoomForward(roomIndex)));
+        }
+    }
+
+    private void UpdatePrisonInteraction()
+    {
+        nearbyPrison = null;
+        Vector3 playerPosition = party.Player.position;
+        float nearestDistance = float.PositiveInfinity;
+        foreach (Prison prison in activePrisons)
+        {
+            float distance = (prison.transform.position - playerPosition).sqrMagnitude;
+            if (distance < nearestDistance && prison.CanOpenFrom(playerPosition, prisonInteractionRange))
+            {
+                nearbyPrison = prison;
+                nearestDistance = distance;
+            }
+        }
+
+        if (nearbyPrison != null && Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame
+            && nearbyPrison.TryOpen(party))
+        {
+            activePrisons.Remove(nearbyPrison);
+            nearbyPrison = null;
+            navigationDirty = true;
         }
     }
 
@@ -149,11 +216,15 @@ public sealed class DungeonManager : MonoBehaviour
     {
         cleared = true;
         if (roomIndex < gates.Length)
+        {
             gates[roomIndex].SetActive(false);
+            navigationDirty = true;
+        }
     }
 
     private void EnterRoom(int index)
     {
+        navigationDirty = true;
         if (roomActors != null)
         {
             roomActors.gameObject.SetActive(false);
@@ -165,12 +236,17 @@ public sealed class DungeonManager : MonoBehaviour
         awaitingAugment = false;
         boss = null;
         activePrisons.Clear();
+        nearbyPrison = null;
         enemies.Clear();
+        pendingMelee = pendingRanged = pendingElite = 0;
+        nextWaveAt = Time.time;
+        spawnCursor = 0;
         roomActors = new GameObject($"Room {index + 1} Actors").transform;
         roomActors.SetParent(transform, false);
 
         Room room = rooms[index];
-        Vector3 center = Vector3.forward * (index * RoomSize);
+        Vector3 center = roomCenters[index];
+        Vector3 forward = RoomForward(index);
         if (roomLightIntensity > 0f)
         {
             GameObject lamp = new("Room Light");
@@ -179,12 +255,12 @@ public sealed class DungeonManager : MonoBehaviour
             Light light = lamp.AddComponent<Light>();
             light.type = LightType.Point;
             light.range = RoomSize * 0.75f;
-            light.color = roomLightColor;
-            light.intensity = roomLightIntensity;
+            light.color = room.boss ? new Color(1f, 0.26f, 0.16f) : roomLightColor;
+            light.intensity = roomLightIntensity * 0.48f;
         }
         if (room.boss)
         {
-            boss = Spawn(eliteTemplate, center + new Vector3(0f, 1.35f, 3f));
+            boss = Spawn(eliteTemplate, center + forward * 3f + Vector3.up * 1.35f);
             boss.name = "Dungeon Warden";
             boss.transform.localScale = Vector3.one * 1.35f;
             boss.Initialize(Team.Enemies, bossMaxHealth);
@@ -195,15 +271,17 @@ public sealed class DungeonManager : MonoBehaviour
         }
         else
         {
-            int count = room.melee + room.ranged + room.elite;
-            int rows = Mathf.Max(1, Mathf.CeilToInt(count / 5f));
-            for (int slot = 0; slot < count; slot++)
+            pendingMelee = meleeTemplate != null ? Mathf.RoundToInt(room.melee * regularEnemyCountMultiplier) : 0;
+            pendingRanged = rangedTemplate != null ? Mathf.RoundToInt(room.ranged * regularEnemyCountMultiplier) : 0;
+            pendingElite = eliteTemplate != null ? room.elite : 0;
+            if (PendingEnemies == 0)
             {
-                Health template = slot < room.melee ? meleeTemplate
-                    : slot < room.melee + room.ranged ? rangedTemplate : eliteTemplate;
-                float row = rows == 1 ? 0.5f : (slot / 5) / (float)(rows - 1);
-                Vector3 position = center + new Vector3((slot % 5 - 2) * 2.35f, 1f, Mathf.Lerp(1.75f, 6f, row));
-                ActivateEnemy(Spawn(template, position));
+                if (meleeTemplate != null)
+                    pendingMelee = emptyRoomEnemyCount;
+                else if (rangedTemplate != null)
+                    pendingRanged = emptyRoomEnemyCount;
+                else if (eliteTemplate != null)
+                    pendingElite = 1;
             }
         }
 
@@ -212,19 +290,84 @@ public sealed class DungeonManager : MonoBehaviour
         for (int i = 0; i < prisonCount; i++)
         {
             int choice = UnityEngine.Random.Range(0, availablePrisons.Count);
-            float x = i == 0 ? 5.8f : i == 1 ? -5.8f : 0f;
-            Health prison = SpawnCell(availablePrisons[choice], center + new Vector3(x, 0f, -4.5f));
-            if (availablePrisons[choice].TryGetComponent(out Prison rescue))
-                encountered.Add(rescue.Ally);
+            Vector3 facing = PrisonWall(index, i / 2);
+            Vector3 side = Vector3.Cross(Vector3.up, facing);
+            float offset = i % 2 == 0 ? -2.3f : 2.3f;
+            Prison prison = SpawnCell(availablePrisons[choice], center + facing * 4f + side * offset, facing);
             prisonsSpawned++;
             availablePrisons.RemoveAt(choice);
             activePrisons.Add(prison);
-            prison.Died += OnPrisonBroken;
             prison.gameObject.SetActive(true);
         }
     }
 
-    private Health SpawnCell(Health template, Vector3 entrance)
+    private void SpawnWave()
+    {
+        int count = Mathf.Min(PendingEnemies, Mathf.Min(enemiesPerWave, maxActiveEnemies - enemies.Count));
+        int spawned = 0;
+        for (int i = 0; i < count && TryFindSpawnPoint(out Vector3 position); i++)
+        {
+            int roll = UnityEngine.Random.Range(0, PendingEnemies);
+            Health template;
+            if (roll < pendingMelee)
+            {
+                pendingMelee--;
+                template = meleeTemplate;
+            }
+            else if (roll < pendingMelee + pendingRanged)
+            {
+                pendingRanged--;
+                template = rangedTemplate;
+            }
+            else
+            {
+                pendingElite--;
+                template = eliteTemplate;
+            }
+            ActivateEnemy(Spawn(template, position));
+            spawned++;
+        }
+        nextWaveAt = Time.time + (spawned == count ? waveInterval : 0.5f);
+    }
+
+    private bool TryFindSpawnPoint(out Vector3 position)
+    {
+        const int columns = 7;
+        const int rows = 4;
+        const int slots = columns * rows;
+        int wallLayer = LayerMask.GetMask("Wall");
+        Vector3 center = roomCenters[roomIndex];
+        Vector3 forward = RoomForward(roomIndex);
+        Vector3 side = Vector3.Cross(Vector3.up, forward);
+        for (int i = 0; i < slots; i++)
+        {
+            int slot = spawnCursor++ % slots;
+            int row = slot / columns;
+            float x = (slot % columns - 3) * 1.85f + (row % 2 == 0 ? 0f : 0.35f);
+            position = center + side * x + Vector3.up + forward * (6.45f - row * 1.55f);
+            if (Physics.CheckSphere(position, 0.65f, wallLayer, QueryTriggerInteraction.Ignore))
+                continue;
+
+            bool occupied = false;
+            foreach (Health actor in Health.ActiveTargets)
+            {
+                Vector3 separation = actor.transform.position - position;
+                separation.y = 0f;
+                float clearance = actor == party.PlayerHealth ? 2.5f : 1.35f;
+                if (actor.IsAlive && separation.sqrMagnitude < clearance * clearance)
+                {
+                    occupied = true;
+                    break;
+                }
+            }
+            if (!occupied)
+                return true;
+        }
+        position = default;
+        return false;
+    }
+
+    private Prison SpawnCell(Health template, Vector3 entrance, Vector3 facing)
     {
         const float width = 3.5f;
         const float depth = 3.8f;
@@ -232,16 +375,21 @@ public sealed class DungeonManager : MonoBehaviour
         int wallLayer = LayerMask.NameToLayer("Wall");
         float side = (width + wallThickness) * 0.5f;
         var sideWall = new Vector3(wallThickness, WallHeight, depth + wallThickness);
-        float wallCenter = WallHeight * 0.5f;
-        Block("Cell Left Wall", entrance + new Vector3(-side, wallCenter, depth * 0.5f), sideWall, wallLayer, wallColor);
-        Block("Cell Right Wall", entrance + new Vector3(side, wallCenter, depth * 0.5f), sideWall, wallLayer, wallColor);
-        Block("Cell Back Wall", entrance + new Vector3(0f, wallCenter, depth),
-            new Vector3(width, WallHeight, wallThickness), wallLayer, wallColor);
-        AddGateHeader("Cell Lintel", entrance, width, wallLayer);
+        Vector3 lateral = Vector3.Cross(Vector3.up, facing);
+        Vector3 wallCenter = Vector3.up * (WallHeight * 0.5f);
+        Vector3 sideCenter = entrance + facing * (depth * 0.5f) + wallCenter;
+        Block("Cell Left Wall", sideCenter - lateral * side, AxisSize(sideWall, facing), wallLayer, wallColor);
+        Block("Cell Right Wall", sideCenter + lateral * side, AxisSize(sideWall, facing), wallLayer, wallColor);
+        Block("Cell Back Wall", entrance + facing * depth + wallCenter,
+            AxisSize(new Vector3(width, WallHeight, wallThickness), facing), wallLayer, wallColor);
+        AddGateHeader("Cell Lintel", entrance, width, wallLayer, facing);
+        AddTorch(entrance + lateral * (side + 0.18f) + Vector3.up * 2.15f - facing * 0.25f,
+            Quaternion.LookRotation(-facing).eulerAngles.y);
 
         Health bars = Spawn(template, entrance + Vector3.up * (GateHeight * 0.5f));
         bars.name = template.name + " Grate";
         bars.transform.localScale = Vector3.one;
+        bars.transform.rotation = Quaternion.LookRotation(facing);
         if (wallLayer >= 0)
             bars.gameObject.layer = wallLayer;
         Vector3 gateSize = new(width, GateHeight, 0.24f);
@@ -251,29 +399,29 @@ public sealed class DungeonManager : MonoBehaviour
                 floor: false, standUpright: true) && bars.TryGetComponent(out Renderer placeholder))
             placeholder.enabled = false;
 
-        if (bars.TryGetComponent(out Prison prison))
+        Prison prison = bars.GetComponent<Prison>();
+        AllyDefinition ally = template.GetComponent<Prison>().Ally;
+        Transform captiveVisual = null;
+        if (ally.visualPrefab != null)
         {
-            prison.SetReleasePosition(entrance + new Vector3(0f, 1f, -0.7f));
-            AllyDefinition ally = prison.Ally;
-            if (ally.visualPrefab != null)
-            {
-                GameObject captive = Instantiate(ally.visualPrefab, bars.transform, false);
-                captive.transform.SetLocalPositionAndRotation(new Vector3(0f, -GateHeight * 0.5f, depth * 0.6f),
-                    Quaternion.Euler(0f, 180f, 0f));
-                foreach (Collider collider in captive.GetComponentsInChildren<Collider>())
-                    collider.enabled = false;
-                CharacterLocomotion.Attach(captive, party.GetIdleClip(ally.visualPrefab), party.GetIdleClip(ally.visualPrefab));
-            }
+            GameObject captive = Instantiate(ally.visualPrefab, bars.transform, false);
+            captiveVisual = captive.transform;
+            captiveVisual.SetLocalPositionAndRotation(new Vector3(0f, -GateHeight * 0.5f, depth * 0.6f),
+                Quaternion.Euler(0f, 180f, 0f));
+            foreach (Collider collider in captive.GetComponentsInChildren<Collider>())
+                collider.enabled = false;
+            CharacterLocomotion.Attach(captive, party.GetIdleClip(ally.visualPrefab), party.GetIdleClip(ally.visualPrefab));
         }
+        prison.ConfigureCaptive(ally, entrance + Vector3.up - facing * 0.7f, captiveVisual, width);
 
-        return bars;
+        return prison;
     }
 
-    private void AddGateHeader(string label, Vector3 threshold, float width, int wallLayer)
+    private void AddGateHeader(string label, Vector3 threshold, float width, int wallLayer, Vector3 facing)
     {
         float headerHeight = WallHeight - GateHeight;
         Block(label, threshold + Vector3.up * (GateHeight + headerHeight * 0.5f),
-            new Vector3(width, headerHeight, 0.5f), wallLayer, wallColor);
+            AxisSize(new Vector3(width, headerHeight, 0.5f), facing), wallLayer, wallColor);
     }
 
     private Health Spawn(Health template, Vector3 position)
@@ -294,53 +442,10 @@ public sealed class DungeonManager : MonoBehaviour
     {
         enemy.Died -= OnEnemyDied;
         enemies.Remove(enemy);
-    }
-
-    private void OnPrisonBroken(Health brokenPrison)
-    {
-        brokenPrison.Died -= OnPrisonBroken;
-        activePrisons.Remove(brokenPrison);
-    }
-
-    private void BuildRooms()
-    {
-        gates = new GameObject[rooms.Length - 1];
-        int groundLayer = LayerMask.NameToLayer("Ground");
-        int wallLayer = LayerMask.NameToLayer("Wall");
-        Vector3 fullWall = new(RoomSize, WallHeight, 0.5f);
-        Block("Entrance Wall", new Vector3(0f, WallHeight * 0.5f, -RoomSize * 0.5f),
-            fullWall, wallLayer, wallColor);
-        for (int index = 0; index < rooms.Length; index++)
-        {
-            float z = index * RoomSize;
-            Block($"Room {index + 1} Floor", new Vector3(0f, -0.25f, z),
-                new Vector3(RoomSize, 0.5f, RoomSize), groundLayer, floorColor);
-            if (showCeiling && ceilingTile != null)
-                Block($"Room {index + 1} Ceiling", new Vector3(0f, WallHeight + 0.15f, z),
-                    new Vector3(RoomSize, 0.3f, RoomSize), wallLayer, wallColor, ceiling: true);
-            Block("West Wall", new Vector3(-RoomSize * 0.5f, WallHeight * 0.5f, z),
-                new Vector3(0.5f, WallHeight, RoomSize), wallLayer, wallColor);
-            Block("East Wall", new Vector3(RoomSize * 0.5f, WallHeight * 0.5f, z),
-                new Vector3(0.5f, WallHeight, RoomSize), wallLayer, wallColor);
-            AddTorch(new Vector3(-RoomSize * 0.5f + 0.25f, 1.9f, z + 2.5f), 90f);
-            AddTorch(new Vector3(RoomSize * 0.5f - 0.25f, 1.9f, z - 5.6f), -90f);
-
-            float endZ = z + RoomSize * 0.5f;
-            if (index == rooms.Length - 1)
-            {
-                Block("Vault Wall", new Vector3(0f, WallHeight * 0.5f, endZ), fullWall, wallLayer, wallColor);
-                continue;
-            }
-
-            float segmentWidth = (RoomSize - DoorWidth) * 0.5f;
-            float segmentCenter = (DoorWidth + segmentWidth) * 0.5f;
-            Vector3 segment = new(segmentWidth, WallHeight, 0.5f);
-            Block("Bulkhead Left", new Vector3(-segmentCenter, WallHeight * 0.5f, endZ), segment, wallLayer, wallColor);
-            Block("Bulkhead Right", new Vector3(segmentCenter, WallHeight * 0.5f, endZ), segment, wallLayer, wallColor);
-            AddGateHeader("Door Lintel", new Vector3(0f, 0f, endZ), DoorWidth, wallLayer);
-            gates[index] = Block($"Gate {index + 1}", new Vector3(0f, GateHeight * 0.5f, endZ),
-                new Vector3(DoorWidth, GateHeight, 0.5f), wallLayer, gateColor, gate: true);
-        }
+        if (enemy != boss)
+            Destroy(enemy.gameObject, 1f);
+        if (enemies.Count == 0)
+            nextWaveAt = Mathf.Min(nextWaveAt, Time.time + 0.5f);
     }
 
     private GameObject Block(string label, Vector3 position, Vector3 size, int layer, Color color,
@@ -368,7 +473,7 @@ public sealed class DungeonManager : MonoBehaviour
             var visuals = new GameObject(label + " Visuals").transform;
             visuals.SetParent(transform, false);
             visuals.position = position;
-            bool sideways = !tiled && !gate && size.z > size.x;
+            bool sideways = !tiled && size.z > size.x;
             if (sideways)
             {
                 visuals.rotation = Quaternion.Euler(0f, 90f, 0f);
@@ -396,7 +501,7 @@ public sealed class DungeonManager : MonoBehaviour
         return block;
     }
 
-    private static bool AddFittedVisual(GameObject prefab, Transform parent, Vector3 center, Vector3 size,
+    internal static bool AddFittedVisual(GameObject prefab, Transform parent, Vector3 center, Vector3 size,
         bool floor, bool standUpright = false)
     {
         var pivot = new GameObject(prefab.name).transform;
@@ -456,25 +561,20 @@ public sealed class DungeonManager : MonoBehaviour
 
     private void OnGUI()
     {
-        if (gates == null)
+        if (gates == null || GameManager.HidesGameplayHud)
             return;
 
-        float left = Screen.width - 218f;
-        GUI.Box(new Rect(left, 16f, 202f, 67f), $"ROOM {roomIndex + 1} / {rooms.Length}");
-        string status = cleared ? "EXIT OPEN" : $"HOSTILES {enemies.Count}"
-            + (activePrisons.Count > 0 ? $"   RESCUE {activePrisons.Count}" : "");
-        if (boss != null)
-            status = $"WARDEN  {boss.CurrentHealth:0}/{boss.MaxHealth:0} HP";
-        GUI.Label(new Rect(left + 14f, 44f, 188f, 26f), status);
-        if (game.State == GameManager.RunState.Playing)
-            GUI.Label(new Rect(left + 14f, 86f, 188f, 24f), "TAB  Companions");
+        if (game.State == GameManager.RunState.Playing && nearbyPrison != null)
+            GUI.Box(new Rect((Screen.width - 200f) * 0.5f, Screen.height * 0.72f, 200f, 34f), "F   Open Cage");
+
         if (boss != null)
         {
+            float left = Screen.width - 204f;
             Color previous = GUI.color;
             GUI.color = new Color(0.23f, 0.12f, 0.12f);
-            GUI.DrawTexture(new Rect(left + 14f, 69f, 174f, 5f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(left, 16f, 174f, 5f), Texture2D.whiteTexture);
             GUI.color = new Color(0.98f, 0.36f, 0.27f);
-            GUI.DrawTexture(new Rect(left + 14f, 69f, 174f * Mathf.Clamp01(boss.CurrentHealth / boss.MaxHealth), 5f),
+            GUI.DrawTexture(new Rect(left, 16f, 174f * Mathf.Clamp01(boss.CurrentHealth / boss.MaxHealth), 5f),
                 Texture2D.whiteTexture);
             GUI.color = previous;
         }

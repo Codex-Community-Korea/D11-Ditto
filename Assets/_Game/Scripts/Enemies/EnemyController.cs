@@ -41,18 +41,24 @@ public sealed class EnemyController : MonoBehaviour
     private Health throwTarget;
     private float throwAt;
     private float animationEndsAt;
+    private Health currentTarget;
+    private float nextTargetSearch;
+    private static GameObject defaultSkeletonPrefab;
     private static readonly int SkeletonState = Animator.StringToHash("Base Layer.anim");
 
     private void Awake()
     {
         motor = GetComponent<CharacterController>();
         health = GetComponent<Health>();
-        if (attackType == AttackType.Slam)
-            return;
-
 #if UNITY_EDITOR
         AssignSkeletonDefaults();
 #endif
+        if (skeletonPrefab == null)
+        {
+            if (defaultSkeletonPrefab == null)
+                defaultSkeletonPrefab = Resources.Load<GameObject>("EnemySkeleton");
+            skeletonPrefab = defaultSkeletonPrefab;
+        }
         if (skeletonPrefab != null)
             CreateSkeleton();
     }
@@ -61,9 +67,6 @@ public sealed class EnemyController : MonoBehaviour
     [ContextMenu("Assign Sazen Skeleton")]
     private void SaveSkeletonDefaults()
     {
-        if (attackType == AttackType.Slam)
-            return;
-
         UnityEditor.Undo.RecordObject(this, "Assign Sazen Skeleton");
         AssignSkeletonDefaults();
         UnityEditor.PrefabUtility.RecordPrefabInstancePropertyModifications(this);
@@ -97,12 +100,9 @@ public sealed class EnemyController : MonoBehaviour
         GameObject model = Instantiate(skeletonPrefab, transform, false);
         model.transform.localPosition = motor.center - Vector3.up * (motor.height * 0.5f) + skeletonOffset;
         model.transform.localScale *= skeletonScale;
-        if (placeholderRenderers == null || placeholderRenderers.Length == 0)
-        {
-            if (TryGetComponent(out MeshRenderer cylinder))
-                cylinder.enabled = false;
-        }
-        else
+        if (TryGetComponent(out MeshRenderer cylinder))
+            cylinder.enabled = false;
+        if (placeholderRenderers != null)
         {
             foreach (Renderer placeholder in placeholderRenderers)
                 if (placeholder != null)
@@ -110,7 +110,8 @@ public sealed class EnemyController : MonoBehaviour
         }
 
         skeletonAnimator = model.GetComponentInChildren<Animator>();
-        if (skeletonAnimator != null && skeletonAnimator.runtimeAnimatorController != null)
+        if (skeletonAnimator != null && skeletonAnimator.runtimeAnimatorController != null
+            && skeletonAnimator.runtimeAnimatorController.animationClips.Length > 0)
         {
             skeletonAnimator.applyRootMotion = false;
             RuntimeAnimatorController controller = skeletonAnimator.runtimeAnimatorController;
@@ -167,6 +168,8 @@ public sealed class EnemyController : MonoBehaviour
         slamAt = 0f;
         clearWarningAt = 0f;
         throwTarget = null;
+        currentTarget = null;
+        nextTargetSearch = 0f;
         animationEndsAt = 0f;
         PlaySkeletonClip(null);
         if (warning != null)
@@ -198,11 +201,16 @@ public sealed class EnemyController : MonoBehaviour
 
         if (throwTarget != null && Time.time >= throwAt)
         {
-            FireBone(throwTarget);
+            FireBone(health.TauntTarget ?? throwTarget);
             throwTarget = null;
         }
 
-        Health target = FindTarget();
+        if (Time.time >= nextTargetSearch || (currentTarget != null && !currentTarget.CanBeHitBy(health.Team, false)))
+        {
+            currentTarget = FindTarget();
+            nextTargetSearch = Time.time + Random.Range(0.16f, 0.24f);
+        }
+        Health target = health.TauntTarget ?? currentTarget;
         if (target == null)
         {
             Move(Vector3.zero);

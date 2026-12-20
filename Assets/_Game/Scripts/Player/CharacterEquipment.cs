@@ -2,8 +2,9 @@ using UnityEngine;
 
 internal static class CharacterEquipment
 {
-    public static void Attach(GameObject visual, GameObject rightHand, GameObject leftHand = null)
+    public static Transform Attach(GameObject visual, GameObject rightHand, GameObject leftHand = null)
     {
+        Transform primaryWeapon = null;
         foreach (Transform bone in visual.GetComponentsInChildren<Transform>(true))
         {
             GameObject prefab = bone.name switch
@@ -18,6 +19,9 @@ internal static class CharacterEquipment
 
             GameObject equipment = Object.Instantiate(prefab, bone, false);
             equipment.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            if (primaryWeapon == null || bone.name == "handslot.r")
+                primaryWeapon = equipment.transform;
         }
+        return primaryWeapon;
     }
 }

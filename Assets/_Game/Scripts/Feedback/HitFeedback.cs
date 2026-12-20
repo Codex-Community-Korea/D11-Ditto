@@ -23,8 +23,6 @@ public sealed class HitFeedback : MonoBehaviour
     [SerializeField, Min(0f)] private float flashDuration = 0.08f;
     [SerializeField, Min(0.01f)] private float popupDuration = 0.65f;
     [SerializeField, Min(0f)] private float popupRise = 0.9f;
-    [SerializeField] private Material breakMaterial;
-    [SerializeField] private AudioClip prisonBreakSound;
 
     private readonly List<Popup> popups = new();
     private readonly List<Flash> flashes = new();
@@ -70,31 +68,17 @@ public sealed class HitFeedback : MonoBehaviour
     private void OnDamage(Health target, float damage)
     {
         float now = Time.time;
-        bool prison = target.Team == Team.Prison;
-        bool broken = prison && !target.IsAlive;
-        Color color = target.Team == Team.Allies ? new Color(1f, 0.45f, 0.42f)
-            : prison ? new Color(1f, 0.82f, 0.42f) : Color.white;
+        Color color = target.Team == Team.Allies ? new Color(1f, 0.45f, 0.42f) : Color.white;
         popups.Add(new Popup
         {
             position = target.transform.position + Vector3.up * 1.15f,
-            text = broken ? $"{damage:0.#}  CAGE BROKEN" : damage.ToString("0.#"),
+            text = damage.ToString("0.#"),
             color = color,
             start = now
         });
 
         Renderer body = target.GetComponentInChildren<Renderer>();
-        if (broken)
-        {
-            Vector3 ground = body != null
-                ? new Vector3(body.bounds.center.x, body.bounds.min.y + 0.02f, body.bounds.center.z)
-                : target.transform.position;
-            Material material = breakMaterial != null ? breakMaterial : body != null ? body.sharedMaterial : null;
-            AreaIndicator.Show(ground, 1.15f, 0.25f, material, color, 0.22f);
-            AreaIndicator.Show(ground, 1.75f, 0.38f, material, color, 0.09f);
-            if (prisonBreakSound != null)
-                AudioSource.PlayClipAtPoint(prisonBreakSound, ground);
-        }
-        else if (target.IsAlive && body != null && flashDuration > 0f)
+        if (target.IsAlive && body != null && flashDuration > 0f)
         {
             Flash flash = flashes.Find(entry => entry.body == body);
             if (flash != null)
@@ -124,7 +108,7 @@ public sealed class HitFeedback : MonoBehaviour
 
     private void OnGUI()
     {
-        if (Event.current.type != EventType.Repaint || (popups.Count == 0 && Health.ActiveTargets.Count == 0))
+        if (GameManager.HidesGameplayHud || Event.current.type != EventType.Repaint || popups.Count == 0)
             return;
 
         popupStyle ??= new GUIStyle(GUI.skin.label)
@@ -134,13 +118,6 @@ public sealed class HitFeedback : MonoBehaviour
             fontStyle = FontStyle.Bold
         };
         shadowStyle ??= new GUIStyle(popupStyle);
-
-        foreach (Health target in Health.ActiveTargets)
-        {
-            if (target.Team == Team.Prison && target.IsAlive)
-                DrawWorldText(target.transform.position + Vector3.up * 1.45f,
-                    $"CAGE  {target.CurrentHealth:0}/{target.MaxHealth:0}", new Color(1f, 0.82f, 0.42f));
-        }
 
         foreach (Popup popup in popups)
         {

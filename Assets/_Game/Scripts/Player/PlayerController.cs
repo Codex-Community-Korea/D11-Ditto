@@ -14,39 +14,95 @@ public sealed class PlayerController : MonoBehaviour
     [SerializeField] private GameObject rightHand;
     [SerializeField] private AnimationClip idleClip;
     [SerializeField] private AnimationClip runClip;
+    [SerializeField] private AnimationClip swingClip;
     [SerializeField, Min(0f)] private float moveSpeed = 6f;
-    [SerializeField] private bool showControls = true;
+    [SerializeField, Min(0.01f)] private float rollDistance = 5f;
+    [SerializeField, Min(0.01f)] private float rollDuration = 0.2f;
+    [SerializeField, Min(0f)] private float rollCooldown = 3f;
 
     private CharacterController characterController;
     private InputAction movement;
     private bool enabledMovement;
     private float verticalSpeed;
-    private float dashRemaining;
-    private float dashSpeed;
-    private Vector3 dashDirection;
+    private float rollRemaining;
+    private float nextRoll;
+    private float spinAngle;
+    private Vector3 rollDirection;
+    private Vector3 visualFeet;
+    private PlayerCombat combat;
     private Health health;
+    private CameraFollow cameraFollow;
+    private CharacterLocomotion locomotion;
+    private Transform playerVisual;
+    private SkinnedMeshRenderer[] bodyRenderers;
+    private MaterialPropertyBlock[] originalBodyColors;
 
     public Vector3 MoveDirection { get; private set; }
     public float MaxHealth => health.MaxHealth;
     public float CurrentHealth => health.CurrentHealth;
     internal Camera GameplayCamera => gameplayCamera;
+    internal Transform CreateOpeningVisual(Transform parent)
+        => OpeningCutscene.CreateActor(visualPrefab, idleClip, rightHand, null, parent);
+    internal (float Remaining, float Duration) RollTimer =>
+        (Mathf.Max(nextRoll - Time.time, rollRemaining), Mathf.Max(rollDuration, rollCooldown * (combat != null ? combat.CooldownMultiplier : 1f)));
+    internal void PlaySwing(float duration) => locomotion?.PlaySwing(duration);
+    internal void ReduceRollCooldown(float multiplier) =>
+        nextRoll = AugmentManager.ScaleRemainingCooldown(nextRoll, multiplier);
+    internal void SetSpinAngle(float angle)
+    {
+        spinAngle = angle;
+        if (rollRemaining <= 0f && playerVisual != null)
+            playerVisual.localRotation = Quaternion.Euler(0f, spinAngle, 0f);
+    }
+
+    internal void SetFrenzyTint(bool active)
+    {
+        if (bodyRenderers == null)
+            return;
+
+        for (int i = 0; i < bodyRenderers.Length; i++)
+        {
+            if (!active)
+            {
+                bodyRenderers[i].SetPropertyBlock(originalBodyColors[i]);
+                continue;
+            }
+
+            bodyRenderers[i].GetPropertyBlock(originalBodyColors[i]);
+            var tint = new MaterialPropertyBlock();
+            bodyRenderers[i].GetPropertyBlock(tint);
+            tint.SetColor("_BaseColor", new Color(1f, 0.18f, 0.13f));
+            tint.SetColor("_Color", new Color(1f, 0.18f, 0.13f));
+            bodyRenderers[i].SetPropertyBlock(tint);
+        }
+    }
 
     private void Awake()
     {
         characterController = GetComponent<CharacterController>();
         health = GetComponent<Health>();
+        combat = GetComponent<PlayerCombat>();
         if (visualPrefab != null)
         {
             GameObject visual = Instantiate(visualPrefab, transform, false);
-            Vector3 feet = characterController.center + Vector3.down * (characterController.height * 0.5f);
-            visual.transform.SetLocalPositionAndRotation(feet, Quaternion.identity);
+            foreach (Collider collider in visual.GetComponentsInChildren<Collider>(true))
+                collider.enabled = false;
+            visualFeet = characterController.center + Vector3.down * (characterController.height * 0.5f);
+            visual.transform.SetLocalPositionAndRotation(visualFeet, Quaternion.identity);
+            playerVisual = visual.transform;
+            bodyRenderers = visual.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            originalBodyColors = new MaterialPropertyBlock[bodyRenderers.Length];
+            for (int i = 0; i < bodyRenderers.Length; i++)
+                originalBodyColors[i] = new MaterialPropertyBlock();
             CharacterEquipment.Attach(visual, rightHand);
-            CharacterLocomotion.Attach(visual, idleClip, runClip);
+            locomotion = CharacterLocomotion.Attach(visual, idleClip, runClip, swingClip);
             if (TryGetComponent(out Renderer body))
                 body.enabled = false;
         }
-        if (gameplayCamera == null || !health.IsAlive || Time.timeScale == 0f)
+        if (gameplayCamera == null)
             gameplayCamera = Camera.main;
+        if (gameplayCamera != null)
+            gameplayCamera.TryGetComponent(out cameraFollow);
     }
 
     private void OnEnable()
@@ -61,11 +117,14 @@ public sealed class PlayerController : MonoBehaviour
     {
         if (enabledMovement)
             movement.Disable();
+        rollRemaining = 0f;
+        if (playerVisual != null)
+            UpdateRollPose();
     }
 
     private void Update()
     {
-        if (gameplayCamera == null || Time.timeScale == 0f)
+        if (gameplayCamera == null || Time.timeScale == 0f || !health.IsAlive)
             return;
 
         Vector2 input = movement != null ? movement.ReadValue<Vector2>() : Vector2.zero;
@@ -77,14 +136,29 @@ public sealed class PlayerController : MonoBehaviour
             verticalSpeed = 0f;
 
         verticalSpeed += Physics.gravity.y * Time.deltaTime;
-        float dashTime = Mathf.Min(dashRemaining, Time.deltaTime);
-        dashRemaining -= dashTime;
-        Vector3 displacement = dashDirection * (dashSpeed * dashTime)
-            + MoveDirection * (moveSpeed * (Time.deltaTime - dashTime))
-            + Vector3.up * (verticalSpeed * Time.deltaTime);
-        characterController.Move(displacement);
+        Keyboard keyboard = Keyboard.current;
+        if (rollRemaining <= 0f && Time.time >= nextRoll && keyboard != null
+            && keyboard.spaceKey.wasPressedThisFrame && !keyboard.gKey.isPressed
+            && (combat == null || combat.Commands == null || !combat.Commands.BlocksCombatInput))
+        {
+            rollDirection = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+            rollRemaining = rollDuration;
+            nextRoll = Time.time + rollCooldown * (combat != null ? combat.CooldownMultiplier : 1f);
+            health.GrantInvulnerability(rollDuration);
+        }
+        if (rollRemaining > 0f)
+        {
+            float step = Mathf.Min(rollRemaining, Time.deltaTime);
+            characterController.Move(rollDirection * (rollDistance * step / rollDuration)
+                + Vector3.up * (verticalSpeed * Time.deltaTime));
+            rollRemaining -= step;
+            if (playerVisual != null)
+                UpdateRollPose();
+            return;
+        }
+        characterController.Move((MoveDirection * moveSpeed + Vector3.up * verticalSpeed) * Time.deltaTime);
 
-        if (Mouse.current == null)
+        if (Mouse.current == null || (cameraFollow != null && cameraFollow.IsOrbiting))
             return;
 
         Ray ray = CameraFollow.AimRay(gameplayCamera, Mouse.current.position.ReadValue());
@@ -96,21 +170,18 @@ public sealed class PlayerController : MonoBehaviour
             transform.rotation = Quaternion.LookRotation(aim);
     }
 
-    public bool TryDash(float distance, float duration)
+    private void UpdateRollPose()
     {
-        if (!health.IsAlive || dashRemaining > 0f || distance <= 0f || duration <= 0f)
-            return false;
+        if (rollRemaining <= 0f)
+        {
+            playerVisual.SetLocalPositionAndRotation(visualFeet, Quaternion.Euler(0f, spinAngle, 0f));
+            return;
+        }
 
-        dashDirection = MoveDirection.sqrMagnitude > 0.001f ? MoveDirection.normalized : transform.forward;
-        dashSpeed = distance / duration;
-        dashRemaining = duration;
-        health.GrantInvulnerability(duration);
-        return true;
+        float progress = 1f - rollRemaining / rollDuration;
+        Quaternion rotation = Quaternion.Euler(360f * progress, 0f, 0f);
+        Vector3 pivotOffset = Vector3.up * (characterController.height * 0.28f);
+        playerVisual.SetLocalPositionAndRotation(visualFeet + pivotOffset - rotation * pivotOffset, rotation);
     }
 
-    private void OnGUI()
-    {
-        if (showControls)
-            GUI.Label(new Rect(16f, 16f, 560f, 24f), "WASD Move   LMB Fire   RMB Select ally   F Hold + drag   Space Borrowed skill");
-    }
 }

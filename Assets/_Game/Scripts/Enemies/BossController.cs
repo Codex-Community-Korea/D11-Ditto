@@ -72,24 +72,29 @@ public sealed class BossController : MonoBehaviour
         if (Time.time < readyAt)
             return;
 
+        Health forcedTarget = health.TauntTarget;
         if (strikeAtPlayer)
         {
-            WindUp(player.transform.position, strikeWindup);
+            WindUp((forcedTarget != null ? forcedTarget : player).transform.position, strikeWindup);
             return;
         }
 
-        Health nearest = null;
-        float nearestDistance = float.PositiveInfinity;
-        foreach (Health candidate in Health.ActiveTargets)
+        Health nearest = forcedTarget;
+        float nearestDistance = forcedTarget != null
+            ? HorizontalOffset(forcedTarget.transform.position, transform.position).sqrMagnitude : float.PositiveInfinity;
+        if (forcedTarget == null)
         {
-            if (!candidate.CanBeHitBy(health.Team, false))
-                continue;
-
-            float distance = HorizontalOffset(candidate.transform.position, transform.position).sqrMagnitude;
-            if (distance < nearestDistance)
+            foreach (Health candidate in Health.ActiveTargets)
             {
-                nearest = candidate;
-                nearestDistance = distance;
+                if (!candidate.CanBeHitBy(health.Team, false))
+                    continue;
+
+                float distance = HorizontalOffset(candidate.transform.position, transform.position).sqrMagnitude;
+                if (distance < nearestDistance)
+                {
+                    nearest = candidate;
+                    nearestDistance = distance;
+                }
             }
         }
 

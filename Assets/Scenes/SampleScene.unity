@@ -156,8 +156,8 @@ Camera:
   m_GameObject: {fileID: 330585543}
   m_Enabled: 1
   serializedVersion: 2
-  m_ClearFlags: 1
-  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
+  m_ClearFlags: 2
+  m_BackGroundColor: {r: 0, g: 0, b: 0, a: 1}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0
@@ -521,6 +521,7 @@ MonoBehaviour:
   rightHand: {fileID: 919132149155446097, guid: d3e6ee3bb8f07764cad1ef9273c20761, type: 3}
   idleClip: {fileID: 7400000, guid: cb6875923afe3684d83ad12bed831fce, type: 2}
   runClip: {fileID: 7400000, guid: 3030e88aa7d247b4797c1d0b1c742a26, type: 2}
+  swingClip: {fileID: 7400000, guid: b0789f66792a0a44d98e0c04a806fc7e, type: 2}
   groundLayers:
     serializedVersion: 2
     m_Bits: 256
@@ -936,7 +937,9 @@ MonoBehaviour:
   obstructionLayers:
     serializedVersion: 2
     m_Bits: 512
-  collisionRadius: 0.22
+  wallOpacity: 0.28
+  orbitHoldTime: 0.18
+  orbitSensitivity: 0.25
   smoothTime: 0.15
 --- !u!114 &1106
 MonoBehaviour:
@@ -965,6 +968,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   projectileMaterial: {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  spinVfx: {fileID: 1269619656826376, guid: 5c734c7bc14483a4d9b880211468f63d, type: 3}
+  skillVfx: {fileID: 3802302459956397560, guid: b3416c8b2e3c7804b8c061dc4a36fc43, type: 3}
+  ultimateVfx: {fileID: 1228060220772394, guid: 70b62e0f3bbfee4409228673d6c15926, type: 3}
   showHud: 1
   practiceTarget: {fileID: 0}
   party: {fileID: 1108}
@@ -1056,7 +1062,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   team: 1
-  maxHealth: 45
+  maxHealth: 28
 --- !u!114 &1256
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1071,7 +1077,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   attackType: 0
   moveSpeed: 3.5
-  attackDamage: 8
+  attackDamage: 4
   attackInterval: 1
   attackRange: 1.5
   retreatDistance: 6
@@ -1166,7 +1172,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   team: 1
-  maxHealth: 35
+  maxHealth: 24
 --- !u!114 &1266
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1181,7 +1187,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   attackType: 1
   moveSpeed: 3
-  attackDamage: 7
+  attackDamage: 5
   attackInterval: 1.4
   attackRange: 9
   retreatDistance: 6
@@ -1319,7 +1325,7 @@ MonoBehaviour:
   largeIdleClip: {fileID: 7400000, guid: a4543ff25c937674d891e60e3a8c2123, type: 2}
   largeRunClip: {fileID: 7400000, guid: dce562c25d5792349a8702307d4ea9e3, type: 2}
   formationRadius: 2.5
-  leashRadius: 7
+  leashRadius: 12
   rescueRadius: 2
   rescueDuration: 2
 --- !u!1 &1300
@@ -1420,6 +1426,8 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Barbarian_Large
+    attackClip: {fileID: 7400000, guid: 69019833c251e144bbba158d4613e312, type: 2}
+    skillVfx: {fileID: 1873886433987638, guid: fb2df51e77abde1429eb83c0317784af, type: 3}
     description: Great axe bruiser. Borrow Whirlwind.
     visualPrefab: {fileID: 919132149155446097, guid: 6c74da68d933635479c15f613f05e064, type: 3}
     rightHand: {fileID: 919132149155446097, guid: e1e7ce17e1c9eba439a467cc7546abcc, type: 3}
@@ -1529,6 +1537,10 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Ranger
+    shotOrigin: 3
+    projectileModel: {fileID: 919132149155446097, guid: 6d86cad7f06cd1b4d919003b5af871f2, type: 3}
+    attackClip: {fileID: 7400000, guid: 314626ed265361d42b6008ce7c239cbf, type: 2}
+    skillVfx: {fileID: 7583618278378541019, guid: f08cc644c9e1ec449ab86a4240f06e1d, type: 3}
     description: Longbow scout. Borrow Arrow Rain.
     visualPrefab: {fileID: 919132149155446097, guid: 93dcf3e1d678002459f1bc4d482228d5, type: 3}
     leftHand: {fileID: 919132149155446097, guid: 510a70b6f0153c24a9cca4be3d9b5c8d, type: 3}
@@ -1638,6 +1650,10 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Mage
+    shotOrigin: 2
+    shotRelease: 0.46
+    attackClip: {fileID: 7400000, guid: 1367bef210cfdd142b6170990f5932d9, type: 2}
+    skillVfx: {fileID: 1381080491605798, guid: 4ece5ddd79579204f99eae242a0dbf9d, type: 3}
     description: Arcane caster. Borrow Meteor.
     visualPrefab: {fileID: 919132149155446097, guid: 3dcb7923871a02e4288f8c602d3ab3f3, type: 3}
     rightHand: {fileID: 919132149155446097, guid: 513bc70d3ef780943a201812e5d0aa8a, type: 3}
@@ -1747,6 +1763,8 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Knight
+    attackClip: {fileID: 7400000, guid: cb0b49ac2d002bb4e8b49dea6e3ad278, type: 2}
+    skillVfx: {fileID: 1586059801500780, guid: 883c04b4795669b468dac641ea3fb3a3, type: 3}
     description: Shield defender. Borrow Invulnerability.
     visualPrefab: {fileID: 919132149155446097, guid: 3b727a3386c29f948bf89db4481e7615, type: 3}
     leftHand: {fileID: 919132149155446097, guid: b2288bf90ea962f43a92815407511622, type: 3}
@@ -1900,12 +1918,15 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 256
   bossMaxHealth: 650
+  enemiesPerWave: 14
+  maxActiveEnemies: 26
+  waveInterval: 3.5
   rooms:
-  - {melee: 2, ranged: 0, elite: 0, prison: 1, augment: 0, boss: 0}
-  - {melee: 5, ranged: 0, elite: 0, prison: 0, augment: 1, boss: 0}
-  - {melee: 4, ranged: 3, elite: 0, prison: 1, augment: 1, boss: 0}
-  - {melee: 8, ranged: 3, elite: 0, prison: 0, augment: 1, boss: 0}
-  - {melee: 4, ranged: 0, elite: 1, prison: 1, augment: 1, boss: 0}
+  - {melee: 20, ranged: 0, elite: 0, prison: 1, augment: 0, boss: 0}
+  - {melee: 32, ranged: 4, elite: 0, prison: 0, augment: 1, boss: 0}
+  - {melee: 37, ranged: 7, elite: 0, prison: 1, augment: 1, boss: 0}
+  - {melee: 44, ranged: 10, elite: 0, prison: 0, augment: 1, boss: 0}
+  - {melee: 50, ranged: 12, elite: 2, prison: 1, augment: 1, boss: 0}
   - {melee: 0, ranged: 0, elite: 0, prison: 0, augment: 1, boss: 0}
   - {melee: 0, ranged: 0, elite: 0, prison: 0, augment: 0, boss: 1}
 --- !u!1 &1340
@@ -2006,6 +2027,12 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Rogue
+    orbitRadius: 2.8
+    orbitDuration: 2
+    orbitHitInterval: 0.4
+    orbitDamage: 6
+    attackClip: {fileID: 7400000, guid: 2cf163398f78750459d4237af5a0c95c, type: 2}
+    skillVfx: {fileID: 1056328610744148, guid: d9790f52d7678a34da74f59808e85439, type: 3}
     description: Dagger fighter. Borrow Whirlwind.
     visualPrefab: {fileID: 919132149155446097, guid: 3b8f5787a40dcce478ccdb12dd03cb94, type: 3}
     rightHand: {fileID: 919132149155446097, guid: 8fd15d63933e32d4ba35255c389be30b, type: 3}
@@ -2115,6 +2142,11 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Rogue_Hooded
+    aimClip: {fileID: 7400000, guid: 891cb9343fd1b5f40a9b50c8a3e1f16e, type: 2}
+    shotOrigin: 1
+    shotRelease: 0.28
+    attackClip: {fileID: 7400000, guid: ac8cd6c7bc1ff504c99395296092e9e3, type: 2}
+    skillVfx: {fileID: 1216662749087568, guid: 93554ed234c6755409dc2338cd008cfb, type: 3}
     description: Crossbow scout. Borrow Arrow Rain.
     visualPrefab: {fileID: 919132149155446097, guid: 33d96bc0fbb547a40b435e4c6da868c3, type: 3}
     rightHand: {fileID: 919132149155446097, guid: 5eeb7e2139a58434db5d65ee7437739a, type: 3}
@@ -2224,6 +2256,8 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Druid
+    attackClip: {fileID: 7400000, guid: 8568229dd007b224fb181a6e14ec8205, type: 2}
+    skillVfx: {fileID: 1492667978523942, guid: bd76aad308d231743b8d95dd2c02d6b1, type: 3}
     description: Staff caster. Borrow Meteor.
     visualPrefab: {fileID: 919132149155446097, guid: 95bff2ae58cd81f4a8c72e949ec3ef60, type: 3}
     rightHand: {fileID: 919132149155446097, guid: ba8a51aaf645ead45a1d3543f7fffd00, type: 3}
@@ -2333,17 +2367,22 @@ MonoBehaviour:
   party: {fileID: 1108}
   ally:
     displayName: Engineer
+    aimClip: {fileID: 7400000, guid: dd2a850cee8ab6745abc68a7d8aba7dc, type: 2}
+    shotOrigin: 1
+    shotRelease: 0.25
+    attackClip: {fileID: 7400000, guid: dedc42da04d43e740872a6ef62d1c022, type: 2}
+    skillVfx: {fileID: 1294834399362254, guid: 4d46a88382f3c124c93b73ffeb016270, type: 3}
     description: Shotgun specialist. Borrow Arrow Rain.
     visualPrefab: {fileID: 919132149155446097, guid: 6836de3d369291043832cd011ae12520, type: 3}
     rightHand: {fileID: 919132149155446097, guid: 2734cc8646d803147828c92943cb0905, type: 3}
-    role: 3
+    role: 1
     color: {r: 1, g: 0.8, b: 0.3, a: 1}
     maxHealth: 180
     moveSpeed: 5.5
     damage: 10
     attackInterval: 0.9
-    attackRange: 2
-    ranged: 0
+    attackRange: 7
+    ranged: 1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
