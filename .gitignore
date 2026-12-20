@@ -1,0 +1,49 @@
+# Unity-generated files and builds
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Bb]uild/
+/[Bb]uilds/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+sysinfo.txt
+
+# IDE-generated files
+.vs/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.csproj.user
+*.suo
+*.userprefs
+*.pidb
+*.pdb
+*.mdb
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local environment and API credentials
+.env
+.env.*
+*.env
+!.env.example
+!.env.sample
+api_key.*
+api_keys.*
+api-key.*
+api-keys.*
+apikey.*
+apikeys.*
+secrets.json
+credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
