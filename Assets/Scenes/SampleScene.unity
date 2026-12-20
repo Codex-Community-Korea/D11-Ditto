@@ -441,6 +441,7 @@ GameObject:
   - component: {fileID: 1107}
   - component: {fileID: 1108}
   - component: {fileID: 1109}
+  - component: {fileID: 1115}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -1754,6 +1755,38 @@ MonoBehaviour:
   deadZone: 45
   cooldown: 3
   wallClearance: 1.15
+--- !u!114 &1115
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1100}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5950839e6302469e90f02a865f91ae2b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  commands: {fileID: 1109}
+  party: {fileID: 1108}
+  gameplayCamera: {fileID: 330585545}
+  groundLayers:
+    serializedVersion: 2
+    m_Bits: 256
+  effectMaterial: {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  castRange: 12
+  areaRadius: 4
+  swordDamage: 40
+  swordCooldown: 5
+  arrowDamage: 10
+  arrowDuration: 2
+  arrowTicks: 4
+  archerCooldown: 7
+  meteorDamage: 60
+  meteorWindup: 0.6
+  mageCooldown: 9
+  shieldDuration: 2
+  guardianCooldown: 10
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

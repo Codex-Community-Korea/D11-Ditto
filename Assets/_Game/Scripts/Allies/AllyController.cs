@@ -24,6 +24,7 @@ public sealed class AllyController : MonoBehaviour
     public Health Health => health;
     public CharacterController Motor => motor;
     public string DisplayName => definition.displayName;
+    public AllyDefinition.Role Role => definition.role;
     public Color Color => definition.color;
     public int RescueNumber => slot + 1;
     public SquadCommand CurrentCommand { get; private set; }

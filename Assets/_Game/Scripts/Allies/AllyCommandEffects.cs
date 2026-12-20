@@ -77,30 +77,11 @@ public static class AllyCommandEffects
 
     private static void ShowArea(Vector3 center, float radius, float duration, Material material, Color color)
     {
-        if (material == null)
-            return;
-
         if (Physics.Raycast(center, Vector3.down, out RaycastHit hit, 3f,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             center.y = hit.point.y;
 
-        GameObject effect = new("Ally Command Effect");
-        effect.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-        LineRenderer ring = effect.AddComponent<LineRenderer>();
-        ring.sharedMaterial = material;
-        ring.loop = true;
-        ring.alignment = LineAlignment.TransformZ;
-        ring.widthMultiplier = 0.12f;
-        ring.positionCount = 40;
-        MaterialPropertyBlock properties = new();
-        properties.SetColor("_BaseColor", color);
-        ring.SetPropertyBlock(properties);
-        for (int index = 0; index < ring.positionCount; index++)
-        {
-            float angle = index * Mathf.PI * 2f / ring.positionCount;
-            ring.SetPosition(index, center + new Vector3(Mathf.Cos(angle) * radius, 0.065f, Mathf.Sin(angle) * radius));
-        }
-        Object.Destroy(effect, duration);
+        AreaIndicator.Show(center, radius, duration, material, color);
     }
 
     private static void Strike(List<Health> targets, Health source, Vector3 center, float radius,

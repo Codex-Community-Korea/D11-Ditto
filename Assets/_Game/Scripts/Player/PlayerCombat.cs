@@ -62,12 +62,12 @@ public sealed class PlayerCombat : MonoBehaviour
             nextDash = now + dashCooldown;
         if (keyboard.eKey.wasPressedThisFrame && now >= nextSkill)
         {
-            AttackArea(skillRadius, skillDamage);
+            AttackArea(transform.position, skillRadius, skillDamage, true);
             nextSkill = now + skillCooldown;
         }
         if (keyboard.rKey.wasPressedThisFrame && now >= nextUltimate)
         {
-            AttackArea(ultimateRadius, ultimateDamage);
+            AttackArea(transform.position, ultimateRadius, ultimateDamage, true);
             nextUltimate = now + ultimateCooldown;
         }
     }
@@ -78,14 +78,14 @@ public sealed class PlayerCombat : MonoBehaviour
             attackDamage, projectileSpeed, attackRange, true);
     }
 
-    private void AttackArea(float radius, float damage)
+    public void AttackArea(Vector3 center, float radius, float damage, bool canDamagePrison = false)
     {
         areaTargets.Clear();
-        foreach (Collider hit in Physics.OverlapSphere(transform.position, radius))
+        foreach (Collider hit in Physics.OverlapSphere(center, radius))
         {
             Health target = hit.GetComponentInParent<Health>();
             if (target != null && areaTargets.Add(target))
-                target.TryDamage(damage, health.Team, true);
+                target.TryDamage(damage, health.Team, canDamagePrison);
         }
     }
 
