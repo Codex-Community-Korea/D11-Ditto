@@ -108,7 +108,6 @@ public sealed class AllyController : MonoBehaviour
         CurrentCommand = command == SquadCommand.Return ? SquadCommand.Follow : command;
         CommandPosition = position;
         target = null;
-        shotTarget = null;
         nextSearch = 0f;
         routeVersion = -1;
         speedMultiplier = command == SquadCommand.Charge ? 1.6f : command == SquadCommand.Return ? 1.7f : 1f;
@@ -154,25 +153,16 @@ public sealed class AllyController : MonoBehaviour
             goal = center;
         UpdateDefense();
 
-        if (returning)
+        bool atGoal = HorizontalDistanceSquared(transform.position, goal) <= 0.49f;
+        if (returning && (atGoal || Time.time >= speedBoostUntil))
         {
-            if (Time.time < speedBoostUntil && HorizontalDistanceSquared(transform.position, goal) > 0.49f)
-            {
-                MoveToward(goal);
-                return;
-            }
             returning = false;
             speedBoostUntil = 0f;
         }
 
-        if (pendingArrival)
+        if (pendingArrival && atGoal)
         {
-            if (HorizontalDistanceSquared(transform.position, goal) > 0.49f)
-            {
-                MoveToward(goal);
-                return;
-            }
-            if (attackVfx != null || orbitEndsAt > 0f)
+            if (shotTarget != null || orbitEndsAt > 0f)
             {
                 Move(Vector3.zero);
                 return;
@@ -222,21 +212,34 @@ public sealed class AllyController : MonoBehaviour
             nextSearch = Time.time + 0.2f;
         }
 
-        if (target != null && HorizontalDistanceSquared(transform.position, center)
-            <= (radius + party.FormationRadius) * (radius + party.FormationRadius))
+        bool movingToOrder = returning || (pendingArrival && !atGoal);
+        if (target != null && (movingToOrder || HorizontalDistanceSquared(transform.position, center)
+            <= (radius + party.FormationRadius) * (radius + party.FormationRadius)))
         {
             Vector3 aim = target.transform.position - transform.position;
             aim.y = 0f;
             if (aim.sqrMagnitude <= definition.attackRange * definition.attackRange
                 && CanSee(target))
             {
-                Face(aim);
-                if (attackTimeRemaining <= 0f && shotTarget == null && orbitEndsAt <= 0f)
-                    Attack();
-                Move(Vector3.zero);
-                return;
+                bool canAttack = attackTimeRemaining <= 0f && shotTarget == null && orbitEndsAt <= 0f;
+                if (!movingToOrder || canAttack)
+                {
+                    Face(aim);
+                    if (canAttack)
+                        Attack();
+                    Move(Vector3.zero);
+                    return;
+                }
             }
-            goal = target.transform.position;
+            if (!movingToOrder)
+                goal = target.transform.position;
+        }
+
+        if (movingToOrder && shotTarget != null)
+        {
+            Face(Vector3.ProjectOnPlane(shotTarget.transform.position - transform.position, Vector3.up));
+            Move(Vector3.zero);
+            return;
         }
 
         MoveToward(goal);

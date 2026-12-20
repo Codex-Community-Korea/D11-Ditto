@@ -18,6 +18,7 @@ public sealed class PlayerCombat : MonoBehaviour
     [SerializeField, Min(0.01f)] private float attackRange = 2.4f;
     [SerializeField, Range(1f, 90f)] private float swingHalfAngle = 55f;
     [SerializeField, Min(0f)] private float attackDamage = 12f;
+    [SerializeField, Min(0f)] private float healthRegenPerSecond = 1f;
     [SerializeField, Min(0.1f)] private float spinDuration = 3f;
     [SerializeField, Min(0.1f)] private float spinHitInterval = 0.3f;
     [SerializeField, Min(0f)] private float spinTurnsPerSecond = 2.2f;
@@ -44,6 +45,7 @@ public sealed class PlayerCombat : MonoBehaviour
     private CameraFollow cameraFollow;
     private Material bladeCore;
     private float nextAttack;
+    private float healthRegenElapsed;
     private float lastAttackInterval;
     private float nextSpin;
     private float nextSkill;
@@ -93,6 +95,7 @@ public sealed class PlayerCombat : MonoBehaviour
     {
         if (!health.IsAlive)
         {
+            healthRegenElapsed = 0f;
             EndSpin();
             EndFrenzy();
             return;
@@ -100,6 +103,7 @@ public sealed class PlayerCombat : MonoBehaviour
         if (Time.timeScale == 0f)
             return;
 
+        UpdateHealthRegeneration();
         float now = Time.time;
         UpdateSpin(now);
         if (frenzied && now >= frenzyEndsAt)
@@ -129,6 +133,23 @@ public sealed class PlayerCombat : MonoBehaviour
             lastAttackInterval = interval;
             nextAttack = now + interval;
         }
+    }
+
+    private void UpdateHealthRegeneration()
+    {
+        if (health.CurrentHealth >= health.MaxHealth)
+        {
+            healthRegenElapsed = 0f;
+            return;
+        }
+
+        healthRegenElapsed += Time.deltaTime;
+        int ticks = Mathf.FloorToInt(healthRegenElapsed);
+        if (ticks <= 0)
+            return;
+
+        healthRegenElapsed -= ticks;
+        health.Heal(ticks * healthRegenPerSecond);
     }
 
     private void StartSpin(float now)
