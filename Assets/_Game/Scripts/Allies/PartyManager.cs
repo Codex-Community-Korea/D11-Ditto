@@ -95,6 +95,27 @@ public sealed class PartyManager : MonoBehaviour
         }
     }
 
+    public void RegroupAt(Vector3 position)
+    {
+        CurrentCommand = SquadCommand.Follow;
+        CommandPosition = position;
+        for (int index = 0; index < members.Count; index++)
+        {
+            AllyController member = members[index];
+            Vector3 offset = new(index % 2 == 0 ? -1.25f : 1.25f, 0f, index < 2 ? 0.45f : 1.65f);
+            member.Motor.enabled = false;
+            member.transform.position = position + offset;
+            member.Motor.enabled = member.Health.IsAlive;
+            member.ApplyCommand(SquadCommand.Follow, position);
+        }
+
+        foreach (AllyController member in members)
+        {
+            if (member.Motor.enabled)
+                IgnorePartyCollisions(member);
+        }
+    }
+
     public void RefreshSelection()
     {
         if (Selected != null && Selected.Health.IsAlive)
